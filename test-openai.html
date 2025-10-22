@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpenAI Integration Test</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border: 1px solid #ddd;
+        }
+
+        .header {
+            background: #333;
+            color: white;
+            padding: 20px;
+            border-bottom: 3px solid #000;
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            font-weight: normal;
+            margin-bottom: 5px;
+        }
+
+        .content {
+            padding: 20px;
+        }
+
+        .status-box {
+            padding: 15px;
+            margin-bottom: 20px;
+            border: 1px solid #ddd;
+            background: #fafafa;
+        }
+
+        .status-box.success {
+            border-color: #080;
+            background: #e8f5e8;
+        }
+
+        .status-box.error {
+            border-color: #c00;
+            background: #ffe8e8;
+        }
+
+        .test-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+        }
+
+        .test-section h2 {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            color: #333;
+        }
+
+        .input-group input,
+        .input-group textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #999;
+            font-size: 0.9rem;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        .input-group textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            background: #333;
+            color: white;
+            border: 1px solid #000;
+            font-size: 0.9rem;
+            cursor: pointer;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        .btn:hover {
+            background: #555;
+        }
+
+        .btn:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+
+        .response-box {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f9f9f9;
+            border: 1px solid #ddd;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            display: none;
+        }
+
+        .response-box.visible {
+            display: block;
+        }
+
+        .loading {
+            color: #666;
+            font-style: italic;
+        }
+
+        .info {
+            padding: 10px;
+            background: #e8f0ff;
+            border: 1px solid #6ba4ff;
+            margin-bottom: 15px;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>OpenAI Integration Test</h1>
+            <p>Test your OpenAI API configuration</p>
+        </div>
+
+        <div class="content">
+            <div id="status-container"></div>
+
+            <div class="info">
+                <strong>Note:</strong> Make sure you have set your OPENAI_API_KEY in the .env file and restarted the server.
+            </div>
+
+            <!-- Test 1: Check Status -->
+            <div class="test-section">
+                <h2>1. Check Configuration Status</h2>
+                <button class="btn" onclick="checkStatus()">Check Status</button>
+                <div id="status-response" class="response-box"></div>
+            </div>
+
+            <!-- Test 2: Ask Simple Question -->
+            <div class="test-section">
+                <h2>2. Ask a Simple Question</h2>
+                <div class="input-group">
+                    <label for="question-input">Question:</label>
+                    <input type="text" id="question-input" value="What is Bitcoin?" placeholder="Enter your question">
+                </div>
+                <button class="btn" onclick="askQuestion()">Ask AI</button>
+                <div id="question-response" class="response-box"></div>
+            </div>
+
+            <!-- Test 3: Analyze Market -->
+            <div class="test-section">
+                <h2>3. Analyze Market Data</h2>
+                <div class="input-group">
+                    <label for="market-data">Market Data (JSON):</label>
+                    <textarea id="market-data">{"symbol":"BTCUSDT","price":67000,"volume":1234,"high":68000,"low":66000,"trend":"bullish"}</textarea>
+                </div>
+                <button class="btn" onclick="analyzeMarket()">Analyze Market</button>
+                <div id="market-response" class="response-box"></div>
+            </div>
+
+            <!-- Test 4: Get Trading Advice -->
+            <div class="test-section">
+                <h2>4. Get Trading Advice</h2>
+                <button class="btn" onclick="getTradingAdvice()">Get Advice</button>
+                <div id="advice-response" class="response-box"></div>
+            </div>
+
+            <!-- Test 5: General Chat -->
+            <div class="test-section">
+                <h2>5. General Chat</h2>
+                <div class="input-group">
+                    <label for="chat-input">Message:</label>
+                    <textarea id="chat-input" placeholder="Type your message here">Explain the concept of DCA (Dollar Cost Averaging) in crypto trading</textarea>
+                </div>
+                <button class="btn" onclick="sendChat()">Send</button>
+                <div id="chat-response" class="response-box"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000';
+
+        // Check OpenAI configuration status
+        async function checkStatus() {
+            const responseBox = document.getElementById('status-response');
+            responseBox.className = 'response-box visible loading';
+            responseBox.textContent = 'Checking status...';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/ai/status`);
+                const data = await response.json();
+
+                responseBox.className = 'response-box visible';
+                responseBox.textContent = JSON.stringify(data, null, 2);
+
+                // Update status container
+                const statusContainer = document.getElementById('status-container');
+                if (data.configured) {
+                    statusContainer.innerHTML = `
+                        <div class="status-box success">
+                            ✅ OpenAI is configured! Model: ${data.model}
+                        </div>
+                    `;
+                } else {
+                    statusContainer.innerHTML = `
+                        <div class="status-box error">
+                            ❌ OpenAI is NOT configured. Please set OPENAI_API_KEY in .env file.
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                responseBox.className = 'response-box visible';
+                responseBox.textContent = 'Error: ' + error.message;
+            }
+        }
+
+        // Ask a question
+        async function askQuestion() {
+            const question = document.getElementById('question-input').value;
+            const responseBox = document.getElementById('question-response');
+            
+            responseBox.className = 'response-box visible loading';
+            responseBox.textContent = 'Asking AI...';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/ai/ask`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ question })
+                });
+
+                const data = await response.json();
+                responseBox.className = 'response-box visible';
+                
+                if (data.success) {
+                    responseBox.textContent = `AI Response:\n\n${data.message}\n\n---\nTokens Used: ${data.usage?.total_tokens || 'N/A'}`;
+                } else {
+                    responseBox.textContent = `Error: ${data.error}`;
+                }
+            } catch (error) {
+                responseBox.className = 'response-box visible';
+                responseBox.textContent = 'Error: ' + error.message;
+            }
+        }
+
+        // Analyze market
+        async function analyzeMarket() {
+            const marketDataText = document.getElementById('market-data').value;
+            const responseBox = document.getElementById('market-response');
+            
+            responseBox.className = 'response-box visible loading';
+            responseBox.textContent = 'Analyzing market...';
+
+            try {
+                const marketData = JSON.parse(marketDataText);
+                
+                const response = await fetch(`${API_BASE}/api/ai/analyze-market`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ 
+                        marketData,
+                        question: 'What are the key trends and trading opportunities?'
+                    })
+                });
+
+                const data = await response.json();
+                responseBox.className = 'response-box visible';
+                
+                if (data.success) {
+                    responseBox.textContent = `AI Analysis:\n\n${data.message}\n\n---\nTokens Used: ${data.usage?.total_tokens || 'N/A'}`;
+                } else {
+                    responseBox.textContent = `Error: ${data.error}`;
+                }
+            } catch (error) {
+                responseBox.className = 'response-box visible';
+                responseBox.textContent = 'Error: ' + error.message;
+            }
+        }
+
+        // Get trading advice
+        async function getTradingAdvice() {
+            const responseBox = document.getElementById('advice-response');
+            
+            responseBox.className = 'response-box visible loading';
+            responseBox.textContent = 'Getting trading advice...';
+
+            try {
+                const portfolio = {
+                    balance: 10000,
+                    holdings: [
+                        { symbol: 'ETH', amount: 2.5, avgPrice: 3200 },
+                        { symbol: 'BTC', amount: 0.15, avgPrice: 65000 }
+                    ]
+                };
+
+                const marketConditions = {
+                    ethPrice: 3400,
+                    btcPrice: 67000,
+                    trend: 'bullish',
+                    volatility: 'moderate'
+                };
+
+                const response = await fetch(`${API_BASE}/api/ai/trading-advice`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ portfolio, marketConditions })
+                });
+
+                const data = await response.json();
+                responseBox.className = 'response-box visible';
+                
+                if (data.success) {
+                    responseBox.textContent = `Trading Advice:\n\n${data.message}\n\n---\nTokens Used: ${data.usage?.total_tokens || 'N/A'}`;
+                } else {
+                    responseBox.textContent = `Error: ${data.error}`;
+                }
+            } catch (error) {
+                responseBox.className = 'response-box visible';
+                responseBox.textContent = 'Error: ' + error.message;
+            }
+        }
+
+        // Send chat message
+        async function sendChat() {
+            const message = document.getElementById('chat-input').value;
+            const responseBox = document.getElementById('chat-response');
+            
+            responseBox.className = 'response-box visible loading';
+            responseBox.textContent = 'Sending message...';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/ai/chat`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        messages: [
+                            { role: 'user', content: message }
+                        ],
+                        options: {
+                            temperature: 0.7,
+                            maxTokens: 800
+                        }
+                    })
+                });
+
+                const data = await response.json();
+                responseBox.className = 'response-box visible';
+                
+                if (data.success) {
+                    responseBox.textContent = `AI Response:\n\n${data.message}\n\n---\nTokens Used: ${data.usage?.total_tokens || 'N/A'}`;
+                } else {
+                    responseBox.textContent = `Error: ${data.error}`;
+                }
+            } catch (error) {
+                responseBox.className = 'response-box visible';
+                responseBox.textContent = 'Error: ' + error.message;
+            }
+        }
+
+        // Check status on load
+        window.addEventListener('DOMContentLoaded', () => {
+            checkStatus();
+        });
+    </script>
+</body>
+</html>
+

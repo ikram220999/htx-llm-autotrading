@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WebSocket Test</title>
+    <style>
+        body { font-family: monospace; padding: 20px; background: #1e1e1e; color: #d4d4d4; }
+        .log { margin: 5px 0; padding: 5px; border-left: 3px solid #4ec9b0; background: #252526; }
+        .success { border-left-color: #4ec9b0; }
+        .error { border-left-color: #f48771; }
+        .info { border-left-color: #3794ff; }
+        .warning { border-left-color: #dcdcaa; }
+        h1 { color: #4ec9b0; }
+        .status { padding: 10px; margin: 10px 0; background: #252526; }
+    </style>
+</head>
+<body>
+    <h1>HTX WebSocket Connection Test</h1>
+    <div class="status" id="status">Status: Connecting...</div>
+    <div id="logs"></div>
+
+    <script>
+        const logs = document.getElementById('logs');
+        const status = document.getElementById('status');
+        let ws = null;
+        let messageCount = 0;
+
+        function log(message, type = 'info') {
+            const div = document.createElement('div');
+            div.className = `log ${type}`;
+            div.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logs.appendChild(div);
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        function connect() {
+            log('Connecting to ws://localhost:3000...', 'info');
+            ws = new WebSocket('ws://localhost:3000');
+
+            ws.onopen = () => {
+                status.textContent = 'Status: ✅ Connected';
+                status.style.borderLeft = '5px solid #4ec9b0';
+                log('✅ Connected to WebSocket server', 'success');
+                
+                // Subscribe to BTC ticker
+                const sub = {
+                    sub: 'market.btcusdt.detail',
+                    id: 'test_btc_detail'
+                };
+                ws.send(JSON.stringify(sub));
+                log('📤 Sent subscription: market.btcusdt.detail', 'info');
+
+                // Subscribe to kline
+                const klineSub = {
+                    sub: 'market.btcusdt.kline.1min',
+                    id: 'test_btc_kline'
+                };
+                ws.send(JSON.stringify(klineSub));
+                log('📤 Sent subscription: market.btcusdt.kline.1min', 'info');
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    messageCount++;
+                    
+                    if (data.subbed) {
+                        log(`✅ Subscription confirmed: ${data.subbed}`, 'success');
+                    } else if (data.ch) {
+                        log(`📊 Data received: ${data.ch} (Message #${messageCount})`, 'success');
+                        if (data.tick) {
+                            log(`   └─ Data: ${JSON.stringify(data.tick).substring(0, 100)}...`, 'info');
+                        }
+                    } else {
+                        log(`📨 Message: ${JSON.stringify(data).substring(0, 100)}...`, 'info');
+                    }
+                } catch (error) {
+                    log(`❌ Error parsing message: ${error.message}`, 'error');
+                }
+            };
+
+            ws.onerror = (error) => {
+                status.textContent = 'Status: ❌ Error';
+                status.style.borderLeft = '5px solid #f48771';
+                log(`❌ WebSocket error: ${error}`, 'error');
+            };
+
+            ws.onclose = () => {
+                status.textContent = 'Status: 🔴 Disconnected';
+                status.style.borderLeft = '5px solid #dcdcaa';
+                log('🔴 WebSocket disconnected', 'warning');
+                log('⏳ Reconnecting in 3 seconds...', 'info');
+                setTimeout(connect, 3000);
+            };
+        }
+
+        // Start connection
+        connect();
+    </script>
+</body>
+</html>
+

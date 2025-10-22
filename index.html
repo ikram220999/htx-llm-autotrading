@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HTX Market Data - Candlestick Chart</title>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border: 1px solid #ddd;
+        }
+
+        .header {
+            background: #333;
+            color: white;
+            padding: 20px;
+            border-bottom: 3px solid #000;
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            font-weight: normal;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 0.9rem;
+            color: #ccc;
+        }
+
+        .controls {
+            background: #fff;
+            padding: 20px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .control-row {
+            display: table;
+            width: 100%;
+            margin-bottom: 15px;
+        }
+
+        .control-group {
+            display: table-cell;
+            padding-right: 15px;
+            vertical-align: top;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.85rem;
+            color: #333;
+        }
+
+        .control-group input,
+        .control-group select {
+            width: 100%;
+            padding: 6px 8px;
+            border: 1px solid #999;
+            font-size: 0.9rem;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        .control-group input:focus,
+        .control-group select:focus {
+            outline: 2px solid #666;
+            outline-offset: -2px;
+        }
+
+        .btn {
+            padding: 8px 20px;
+            background: #333;
+            color: white;
+            border: 1px solid #000;
+            font-size: 0.9rem;
+            cursor: pointer;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        .btn:hover {
+            background: #555;
+        }
+
+        .btn:active {
+            background: #000;
+        }
+
+        .btn:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+
+        .chart-container {
+            background: white;
+            padding: 20px;
+        }
+
+        .stats-container {
+            display: flex;
+            flex-direction: row;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            flex: 1;
+            background: #fafafa;
+            padding: 15px;
+            border: 1px solid #ddd;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: #666;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #000;
+        }
+
+        .stat-value.positive {
+            color: #080;
+        }
+
+        .stat-value.negative {
+            color: #c00;
+        }
+
+        .refresh-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background: #080;
+            margin-left: 8px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .error {
+            background: #fdd;
+            color: #a00;
+            padding: 10px;
+            margin: 0 20px 20px 20px;
+            border: 1px solid #a00;
+        }
+
+        .info-text {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .checkbox-group {
+            margin-top: 15px;
+            padding: 10px;
+            background: #fafafa;
+            border: 1px solid #ddd;
+        }
+
+        .checkbox-group label {
+            display: block;
+            cursor: pointer;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            margin-right: 8px;
+            cursor: pointer;
+        }
+
+        .wallet-container {
+            background: #fff;
+            padding: 20px;
+            border-right: 1px solid #ddd;
+        }
+
+        .wallet-title {
+            font-size: 0.9rem;
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .wallet-items {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .wallet-item {
+            background: #fafafa;
+            border: 1px solid #ddd;
+            padding: 15px;
+        }
+
+        .wallet-currency {
+            font-size: 0.75rem;
+            color: #666;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+
+        .wallet-balance {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #000;
+            margin-bottom: 3px;
+        }
+
+        .wallet-usd {
+            font-size: 0.8rem;
+            color: #999;
+        }
+
+        .wallet-input {
+            width: 100%;
+            padding: 6px 8px;
+            border: 1px solid #999;
+            font-size: 0.9rem;
+            font-family: Arial, Helvetica, sans-serif;
+            margin-top: 5px;
+        }
+
+        .transaction-history {
+            background: #fff;
+            padding: 20px;
+            border-right: 1px solid #ddd;
+            border-top: 1px solid #ddd;
+        }
+
+        .transaction-title {
+            font-size: 0.9rem;
+            color: #333;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .transaction-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            background: #fff;
+        }
+
+        .transaction-list::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .transaction-list::-webkit-scrollbar-track {
+            background: #f5f5f5;
+        }
+
+        .transaction-list::-webkit-scrollbar-thumb {
+            background: #999;
+        }
+
+        .transaction-list::-webkit-scrollbar-thumb:hover {
+            background: #666;
+        }
+
+        .transaction-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            font-size: 0.8rem;
+        }
+
+        .transaction-item:last-child {
+            border-bottom: none;
+        }
+
+        .transaction-type {
+            font-weight: bold;
+            margin-bottom: 3px;
+        }
+
+        .transaction-type.buy {
+            color: #080;
+        }
+
+        .transaction-type.sell {
+            color: #c00;
+        }
+
+        .transaction-details {
+            color: #666;
+            font-size: 0.75rem;
+        }
+
+        .transaction-time {
+            color: #999;
+            font-size: 0.7rem;
+            margin-top: 3px;
+        }
+
+        .no-transactions {
+            text-align: center;
+            color: #999;
+            padding: 20px;
+            font-size: 0.8rem;
+        }
+
+        .add-transaction-btn {
+            width: 100%;
+            padding: 8px;
+            background: #333;
+            color: white;
+            border: 1px solid #000;
+            font-size: 0.85rem;
+            cursor: pointer;
+            margin-top: 10px;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        .add-transaction-btn:hover {
+            background: #555;
+        }
+
+        .clear-transactions-btn {
+            width: 100%;
+            padding: 6px;
+            background: #999;
+            color: white;
+            border: 1px solid #666;
+            font-size: 0.75rem;
+            cursor: pointer;
+            margin-top: 5px;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        .clear-transactions-btn:hover {
+            background: #666;
+        }
+
+        .transaction-form {
+            margin-top: 10px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            background: #fafafa;
+            display: none;
+        }
+
+        .transaction-form.active {
+            display: block;
+        }
+
+        .transaction-form label {
+            display: block;
+            font-size: 0.75rem;
+            margin-bottom: 3px;
+            color: #333;
+        }
+
+        .transaction-form select,
+        .transaction-form input {
+            width: 100%;
+            padding: 6px;
+            border: 1px solid #999;
+            font-size: 0.8rem;
+            margin-bottom: 8px;
+        }
+
+        .main-content {
+            display: flex;
+            gap: 0;
+        }
+
+        .sidebar {
+            width: 300px;
+            flex-shrink: 0;
+        }
+
+        .content-area {
+            flex: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>HTX Market Data</h1>
+            <p>Candlestick Chart Viewer</p>
+        </div>
+
+        <div class="controls">
+            <div class="control-row">
+                <div class="control-group">
+                    <label for="symbol">Trading Pair:</label>
+                    <input type="text" id="symbol" value="btcusdt">
+                </div>
+
+                <div class="control-group">
+                    <label for="period">Time Period:</label>
+                    <select id="period">
+                        <option value="1min">1 Minute</option>
+                        <option value="5min">5 Minutes</option>
+                        <option value="15min">15 Minutes</option>
+                        <option value="30min">30 Minutes</option>
+                        <option value="60min">1 Hour</option>
+                        <option value="4hour">4 Hours</option>
+                        <option value="1day" selected>1 Day</option>
+                        <option value="1week">1 Week</option>
+                        <option value="1mon">1 Month</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label for="size">Number of Candles:</label>
+                    <input type="number" id="size" value="100" min="10" max="2000">
+                </div>
+
+                <div class="control-group" style="width: 120px;">
+                    <label>&nbsp;</label>
+                    <button class="btn" onclick="loadChartData()">Load Chart</button>
+                </div>
+            </div>
+            
+            <div class="checkbox-group">
+                <label>
+                    <input type="checkbox" id="auto-refresh" checked>
+                    Live WebSocket Updates (Real-time)
+                    <span class="refresh-indicator" id="refresh-indicator" style="display: none;"></span>
+                </label>
+            </div>
+        </div>
+
+        <div id="error-container"></div>
+
+        <div class="stats-container" id="stats-container" style="display: none;">
+            <div class="stat-card">
+                <div class="stat-label">Current Price</div>
+                <div class="stat-value" id="current-price">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">24h High</div>
+                <div class="stat-value positive" id="high-price">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">24h Low</div>
+                <div class="stat-value negative" id="low-price">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">24h Volume</div>
+                <div class="stat-value" id="volume">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">24h Change</div>
+                <div class="stat-value" id="change">-</div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="sidebar">
+                <div class="wallet-container">
+                    <div class="wallet-title">Wallet Statistics</div>
+                    <div class="wallet-items">
+                        <div class="wallet-item">
+                            <div class="wallet-currency">USDT Balance</div>
+                            <div class="wallet-balance" id="usdt-balance">0.00</div>
+                            <div class="wallet-usd">Tether USD</div>
+                        </div>
+                        <div class="wallet-item">
+                            <div class="wallet-currency">ETH Balance</div>
+                            <div class="wallet-balance" id="eth-balance">0.00</div>
+                            <div class="wallet-usd" id="eth-usd-value">$0.00 USD</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="transaction-history">
+                    <div class="transaction-title">Transaction History</div>
+                    <div class="transaction-list" id="transaction-list">
+                        <div class="no-transactions">No transactions yet</div>
+                    </div>
+                    <button class="add-transaction-btn" onclick="toggleTransactionForm()">Add Transaction</button>
+                    <button class="clear-transactions-btn" onclick="clearTransactions()" id="clear-btn" style="display: none;">Clear All</button>
+                    <div class="transaction-form" id="transaction-form">
+                        <label>Type:</label>
+                        <select id="tx-type">
+                            <option value="buy">Buy</option>
+                            <option value="sell">Sell</option>
+                        </select>
+                        
+                        <label>Currency:</label>
+                        <select id="tx-currency">
+                            <option value="USDT">USDT</option>
+                            <option value="ETH">ETH</option>
+                            <option value="BTC">BTC</option>
+                        </select>
+                        
+                        <label>Amount:</label>
+                        <input type="number" id="tx-amount" placeholder="0.00" step="0.01" min="0">
+                        
+                        <label>Price (USD):</label>
+                        <input type="number" id="tx-price" placeholder="0.00" step="0.01" min="0">
+                        
+                        <button class="btn" onclick="addTransaction()" style="width: 100%; margin-top: 5px;">Save</button>
+                        <button class="btn" onclick="toggleTransactionForm()" style="width: 100%; margin-top: 5px; background: #666;">Cancel</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="content-area">
+                <div class="chart-container">
+                    <div class="info-text">
+                        <span id="last-update">Last updated: Never</span>
+                    </div>
+                    <div id="chart"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let chart = null;
+        let ws = null;
+        let reconnectTimer = null;
+        const API_BASE = 'http://localhost:3000';
+        const WS_URL = 'ws://localhost:3000';  // Connect to local WebSocket server (not HTX directly)
+        let currentSymbol = 'btcusdt';
+        let currentPeriod = '1day';
+        let updateCounter = 0;
+
+        // Initialize chart
+        function initChart() {
+            const options = {
+                series: [{
+                    name: 'Price',
+                    data: []
+                }],
+                chart: {
+                    type: 'candlestick',
+                    height: 450,
+                    animations: {
+                        enabled: true,
+                        easing: 'linear',
+                        speed: 300,
+                        animateGradually: {
+                            enabled: false
+                        },
+                        dynamicAnimation: {
+                            enabled: true,
+                            speed: 300
+                        }
+                    },
+                    toolbar: {
+                        show: true,
+                        tools: {
+                            download: true,
+                            selection: true,
+                            zoom: true,
+                            zoomin: true,
+                            zoomout: true,
+                            pan: true,
+                            reset: true
+                        }
+                    },
+                    fontFamily: 'Arial, Helvetica, sans-serif'
+                },
+                title: {
+                    text: 'Loading...',
+                    align: 'left',
+                    style: {
+                        fontSize: '14px',
+                        fontWeight: 'normal',
+                        color: '#333'
+                    }
+                },
+                xaxis: {
+                    type: 'datetime',
+                    labels: {
+                        datetimeFormatter: {
+                            year: 'yyyy',
+                            month: "MMM 'yy",
+                            day: 'dd MMM',
+                            hour: 'HH:mm'
+                        }
+                    }
+                },
+                yaxis: {
+                    tooltip: {
+                        enabled: true
+                    },
+                    labels: {
+                        formatter: function(value) {
+                            return value.toFixed(2);
+                        }
+                    }
+                },
+                plotOptions: {
+                    candlestick: {
+                        colors: {
+                            upward: '#080',
+                            downward: '#c00'
+                        }
+                    }
+                },
+                tooltip: {
+                    enabled: true,
+                    custom: function({seriesIndex, dataPointIndex, w}) {
+                        const data = w.globals.seriesCandleO[seriesIndex][dataPointIndex];
+                        const o = w.globals.seriesCandleO[seriesIndex][dataPointIndex];
+                        const h = w.globals.seriesCandleH[seriesIndex][dataPointIndex];
+                        const l = w.globals.seriesCandleL[seriesIndex][dataPointIndex];
+                        const c = w.globals.seriesCandleC[seriesIndex][dataPointIndex];
+                        
+                        return '<div style="padding: 8px; font-family: Arial; font-size: 12px; background: white; border: 1px solid #999;">' +
+                            '<div>Open: ' + o.toFixed(2) + '</div>' +
+                            '<div>High: ' + h.toFixed(2) + '</div>' +
+                            '<div>Low: ' + l.toFixed(2) + '</div>' +
+                            '<div>Close: ' + c.toFixed(2) + '</div>' +
+                            '</div>';
+                    }
+                },
+                grid: {
+                    borderColor: '#ddd'
+                }
+            };
+
+            chart = new ApexCharts(document.querySelector("#chart"), options);
+            chart.render();
+        }
+
+        // Connect to WebSocket
+        function connectWebSocket() {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.close();
+            }
+
+            console.log('Connecting to WebSocket...');
+            ws = new WebSocket(WS_URL);
+
+            ws.onopen = () => {
+                console.log('🟢 WebSocket connected to local server');
+                document.getElementById('refresh-indicator').style.display = 'inline-block';
+                document.getElementById('refresh-indicator').style.background = '#080';
+                
+                // Subscribe to current symbol
+                subscribeToSymbol(currentSymbol);
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    console.log('WebSocket message received:', data);  // Debug log
+                    
+                    // Handle subscription confirmations
+                    if (data.subbed) {
+                        console.log('✅ Successfully subscribed to:', data.subbed);
+                    }
+                    
+                    // Handle ticker updates
+                    if (data.ch && data.ch.includes('market.') && data.ch.includes('.detail')) {
+                        console.log('📊 Ticker update:', data.tick);
+                        handleTickerUpdate(data);
+                    }
+                    
+                    // Handle kline updates
+                    if (data.ch && data.ch.includes('market.') && data.ch.includes('.kline.')) {
+                        console.log('📈 Kline update:', data.tick);
+                        handleKlineUpdate(data);
+                    }
+
+                    // Update last refresh time if we got real data
+                    if (data.tick) {
+                        updateLastRefreshTime();
+                        // Flash indicator on data update
+                        const indicator = document.getElementById('refresh-indicator');
+                        indicator.style.background = '#0f0';
+                        setTimeout(() => {
+                            indicator.style.background = '#080';
+                        }, 200);
+                    }
+                } catch (error) {
+                    console.error('Error parsing WebSocket message:', error);
+                }
+            };
+
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                document.getElementById('refresh-indicator').style.display = 'none';
+            };
+
+            ws.onclose = () => {
+                console.log('WebSocket disconnected, reconnecting in 5 seconds...');
+                document.getElementById('refresh-indicator').style.display = 'none';
+                
+                if (reconnectTimer) clearTimeout(reconnectTimer);
+                reconnectTimer = setTimeout(connectWebSocket, 5000);
+            };
+        }
+
+        // Subscribe to symbol updates
+        function subscribeToSymbol(symbol) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                console.log('WebSocket not ready, cannot subscribe');
+                return;
+            }
+
+            // Subscribe to ticker (price updates)
+            ws.send(JSON.stringify({
+                sub: `market.${symbol}.detail`,
+                id: `${symbol}_detail`
+            }));
+
+            // Subscribe to kline updates
+            ws.send(JSON.stringify({
+                sub: `market.${symbol}.kline.${currentPeriod}`,
+                id: `${symbol}_kline_${currentPeriod}`
+            }));
+
+            console.log(`Subscribed to ${symbol} ticker and kline updates`);
+        }
+
+        // Handle ticker updates from WebSocket
+        function handleTickerUpdate(data) {
+            if (data.tick) {
+                updateStats(data.tick, currentSymbol);
+            }
+        }
+
+        // Handle kline updates from WebSocket
+        function handleKlineUpdate(data) {
+            if (data.tick) {
+                // This is a real-time kline update
+                const tick = data.tick;
+                const newCandle = {
+                    x: new Date(tick.id * 1000),
+                    y: [tick.open, tick.high, tick.low, tick.close]
+                };
+                
+                // Get current chart data
+                const currentSeries = chart.w.config.series[0].data;
+                
+                // Check if this is an update to the last candle or a new candle
+                if (currentSeries.length > 0) {
+                    const lastCandle = currentSeries[currentSeries.length - 1];
+                    const lastCandleTime = new Date(lastCandle.x).getTime();
+                    const newCandleTime = new Date(newCandle.x).getTime();
+                    
+                    if (lastCandleTime === newCandleTime) {
+                        // Update the last candle
+                        currentSeries[currentSeries.length - 1] = newCandle;
+                    } else if (newCandleTime > lastCandleTime) {
+                        // Add new candle
+                        currentSeries.push(newCandle);
+                        // Keep only the last N candles to prevent memory issues
+                        if (currentSeries.length > 500) {
+                            currentSeries.shift();
+                        }
+                    }
+                    
+                    // Update chart
+                    chart.updateSeries([{
+                        name: currentSymbol.toUpperCase(),
+                        data: currentSeries
+                    }], false); // false = don't reset axes
+                }
+                
+                console.log('Chart updated with kline data:', tick);
+            }
+        }
+
+        // Load initial chart data (using REST API for historical data)
+        async function loadChartData() {
+            const symbol = document.getElementById('symbol').value.toLowerCase();
+            const period = document.getElementById('period').value;
+            const size = document.getElementById('size').value;
+            const errorContainer = document.getElementById('error-container');
+            
+            currentSymbol = symbol;
+            currentPeriod = period;
+            updateCounter = 0;  // Reset counter
+            errorContainer.innerHTML = '';
+            
+            try {
+                // Show loading state
+                chart.updateOptions({
+                    title: {
+                        text: `Loading ${symbol.toUpperCase()} data...`
+                    }
+                });
+
+                // Fetch initial candlestick data via REST API
+                const klineResponse = await fetch(`${API_BASE}/api/kline/${symbol}?period=${period}&size=${size}`);
+                const klineData = await klineResponse.json();
+
+                if (klineData.status === 'error') {
+                    throw new Error(klineData['err-msg'] || 'Failed to fetch data');
+                }
+
+                // Format data for ApexCharts
+                const chartData = klineData.data.map(candle => ({
+                    x: new Date(candle.id * 1000),
+                    y: [candle.open, candle.high, candle.low, candle.close]
+                })).reverse();
+
+                // Update chart
+                chart.updateSeries([{
+                    name: symbol.toUpperCase(),
+                    data: chartData
+                }]);
+
+                chart.updateOptions({
+                    title: {
+                        text: `${symbol.toUpperCase()} - ${period} (Live)`
+                    }
+                });
+
+                // Fetch initial ticker data for stats
+                const tickerResponse = await fetch(`${API_BASE}/api/ticker/${symbol}`);
+                const tickerData = await tickerResponse.json();
+
+                if (tickerData.status === 'ok' && tickerData.tick) {
+                    updateStats(tickerData.tick, symbol);
+                }
+
+                // Update last refresh time
+                updateLastRefreshTime();
+
+                // Subscribe to WebSocket updates for this symbol
+                subscribeToSymbol(symbol);
+
+            } catch (error) {
+                console.error('Error loading chart data:', error);
+                errorContainer.innerHTML = `
+                    <div class="error">
+                        <strong>Error:</strong> ${error.message}
+                    </div>
+                `;
+                chart.updateOptions({
+                    title: {
+                        text: 'Failed to load data'
+                    }
+                });
+            }
+        }
+
+        // Update statistics
+        function updateStats(tick, symbol) {
+            const statsContainer = document.getElementById('stats-container');
+            statsContainer.style.display = 'flex';
+
+            document.getElementById('current-price').textContent = tick.close ? tick.close.toFixed(2) : '-';
+            document.getElementById('high-price').textContent = tick.high ? tick.high.toFixed(2) : '-';
+            document.getElementById('low-price').textContent = tick.low ? tick.low.toFixed(2) : '-';
+            
+            const volume = tick.vol ? parseFloat(tick.vol).toFixed(2) : '-';
+            document.getElementById('volume').textContent = volume;
+
+            if (tick.open && tick.close) {
+                const change = ((tick.close - tick.open) / tick.open * 100).toFixed(2);
+                const changeElement = document.getElementById('change');
+                changeElement.textContent = `${change}%`;
+                changeElement.className = 'stat-value ' + (change >= 0 ? 'positive' : 'negative');
+            }
+        }
+
+        // Update last refresh time
+        function updateLastRefreshTime() {
+            updateCounter++;
+            const now = new Date();
+            const timeString = now.toLocaleTimeString();
+            document.getElementById('last-update').textContent = `Last updated: ${timeString} (Live WebSocket) - Updates: ${updateCounter}`;
+        }
+
+        // Toggle WebSocket connection based on checkbox
+        function toggleAutoRefresh() {
+            const autoRefreshCheckbox = document.getElementById('auto-refresh');
+            const indicator = document.getElementById('refresh-indicator');
+            
+            if (autoRefreshCheckbox.checked) {
+                // Connect to WebSocket
+                connectWebSocket();
+                console.log('WebSocket live updates enabled');
+            } else {
+                // Disconnect WebSocket
+                if (ws) {
+                    ws.close();
+                    ws = null;
+                }
+                indicator.style.display = 'none';
+                console.log('WebSocket live updates disabled');
+            }
+        }
+
+        // Initialize on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            initChart();
+            loadChartData();
+            
+            // Set up WebSocket toggle
+            const autoRefreshCheckbox = document.getElementById('auto-refresh');
+            autoRefreshCheckbox.addEventListener('change', toggleAutoRefresh);
+            
+            // Start WebSocket connection if checkbox is checked
+            if (autoRefreshCheckbox.checked) {
+                connectWebSocket();
+            }
+        });
+
+        // Allow Enter key to load chart
+        document.getElementById('symbol').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') loadChartData();
+        });
+
+        // Wallet functionality
+        let ethPrice = 0;
+
+        // Fetch ETH price for calculations
+        async function fetchEthPrice() {
+            try {
+                const tickerResponse = await fetch(`${API_BASE}/api/ticker/ethusdt`);
+                const tickerData = await tickerResponse.json();
+                
+                if (tickerData.status === 'ok' && tickerData.tick && tickerData.tick.close) {
+                    ethPrice = tickerData.tick.close;
+                    console.log('✅ ETH price fetched:', ethPrice);
+                }
+            } catch (error) {
+                console.error('Error fetching ETH price:', error);
+            }
+        }
+
+        // Load wallet balances from database
+        async function loadWalletBalances() {
+            try {
+                // Load USDT balance from account
+                const accountResponse = await fetch(`${API_BASE}/api/trading/account/1`);
+                const accountData = await accountResponse.json();
+                
+                if (accountData.success && accountData.data) {
+                    const usdtBalance = accountData.data.current_balance || 0;
+                    document.getElementById('usdt-balance').textContent = usdtBalance.toFixed(2);
+                    console.log('✅ USDT balance loaded:', usdtBalance);
+                }
+
+                // Load portfolio (crypto holdings)
+                const portfolioResponse = await fetch(`${API_BASE}/api/trading/portfolio?account_id=1`);
+                const portfolioData = await portfolioResponse.json();
+                
+                if (portfolioData.success && portfolioData.data) {
+                    // Find ETH in portfolio
+                    const ethPosition = portfolioData.data.find(item => item.symbol === 'ETH');
+                    
+                    if (ethPosition) {
+                        const ethAmount = ethPosition.total_amount || 0;
+                        document.getElementById('eth-balance').textContent = ethAmount.toFixed(4);
+                        
+                        // Update USD value
+                        const ethUsdValue = document.getElementById('eth-usd-value');
+                        ethUsdValue.textContent = '$' + (ethAmount * ethPrice).toFixed(2) + ' USD';
+                        
+                        console.log('✅ ETH balance loaded:', ethAmount, '($' + (ethAmount * ethPrice).toFixed(2) + ')');
+                    } else {
+                        console.log('ℹ️ No ETH position found in portfolio');
+                        // Set to zero if no position
+                        document.getElementById('eth-balance').textContent = '0.0000';
+                        document.getElementById('eth-usd-value').textContent = '$0.00 USD';
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading wallet balances:', error);
+            }
+        }
+        
+        // Initialize wallet - Fetch ETH price first, then load balances
+        (async function initializeWallet() {
+            await fetchEthPrice();
+            await loadWalletBalances();
+        })();
+
+        // Transaction History functionality (now using database API)
+        let transactions = [];
+
+        // Load transactions from database
+        async function loadTransactions() {
+            try {
+                const response = await fetch(`${API_BASE}/api/trading/trades?limit=50`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    transactions = data.data.map(trade => ({
+                        id: trade.id,
+                        type: trade.type,
+                        currency: trade.symbol,
+                        amount: trade.amount,
+                        price: trade.price,
+                        total: trade.total,
+                        timestamp: new Date(trade.created_at)
+                    }));
+                    displayTransactions();
+                }
+            } catch (error) {
+                console.error('Error loading transactions:', error);
+            }
+        }
+
+        function toggleTransactionForm() {
+            const form = document.getElementById('transaction-form');
+            form.classList.toggle('active');
+        }
+
+        async function addTransaction() {
+            const type = document.getElementById('tx-type').value;
+            const currency = document.getElementById('tx-currency').value;
+            const amount = parseFloat(document.getElementById('tx-amount').value);
+            const price = parseFloat(document.getElementById('tx-price').value);
+
+            if (!amount || !price) {
+                alert('Please fill in all fields');
+                return;
+            }
+
+            try {
+                // Save to database
+                const response = await fetch(`${API_BASE}/api/trading/trades`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        symbol: currency,
+                        type: type,
+                        amount: amount,
+                        price: price,
+                        fee: 0
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // Reload transactions and wallet balances from database
+                    await loadTransactions();
+                    await loadWalletBalances();
+                    
+                    // Clear form
+                    document.getElementById('tx-amount').value = '';
+                    document.getElementById('tx-price').value = '';
+                    toggleTransactionForm();
+                    
+                    alert('Trade saved successfully!');
+                } else {
+                    alert('Error: ' + (data.error || 'Failed to save trade'));
+                }
+            } catch (error) {
+                console.error('Error adding transaction:', error);
+                alert('Failed to save trade: ' + error.message);
+            }
+        }
+
+        function displayTransactions() {
+            const listElement = document.getElementById('transaction-list');
+            const clearBtn = document.getElementById('clear-btn');
+            
+            if (transactions.length === 0) {
+                listElement.innerHTML = '<div class="no-transactions">No transactions yet</div>';
+                clearBtn.style.display = 'none';
+                return;
+            }
+
+            clearBtn.style.display = 'block';
+            
+            let html = '';
+            transactions.forEach(tx => {
+                const date = new Date(tx.timestamp);
+                const timeString = date.toLocaleString();
+                
+                html += `
+                    <div class="transaction-item">
+                        <div class="transaction-type ${tx.type}">${tx.type.toUpperCase()}</div>
+                        <div class="transaction-details">
+                            ${tx.amount.toFixed(4)} ${tx.currency} @ $${tx.price.toFixed(2)}
+                        </div>
+                        <div class="transaction-details">
+                            Total: $${tx.total.toFixed(2)}
+                        </div>
+                        <div class="transaction-time">${timeString}</div>
+                    </div>
+                `;
+            });
+
+            listElement.innerHTML = html;
+        }
+
+        async function clearTransactions() {
+            if (confirm('Are you sure you want to clear all transactions?')) {
+                try {
+                    const response = await fetch(`${API_BASE}/api/trading/clear-all`, {
+                        method: 'DELETE'
+                    });
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        transactions = [];
+                        displayTransactions();
+                        // Reload wallet balances after clearing
+                        await loadWalletBalances();
+                        alert('All transactions cleared!');
+                    }
+                } catch (error) {
+                    console.error('Error clearing transactions:', error);
+                    alert('Failed to clear transactions');
+                }
+            }
+        }
+
+        // Initialize transaction display
+        loadTransactions();
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trading API Test Console</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: #4ec9b0;
+            margin-bottom: 20px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: #252526;
+            border: 1px solid #3e3e42;
+            padding: 20px;
+            border-radius: 4px;
+        }
+
+        .card h2 {
+            color: #4ec9b0;
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #3e3e42;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #9cdcfe;
+            font-size: 0.9rem;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 8px;
+            background: #1e1e1e;
+            border: 1px solid #3e3e42;
+            color: #d4d4d4;
+            font-size: 0.9rem;
+            border-radius: 3px;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: 1px solid #007acc;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #0e639c;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            width: 100%;
+            margin-top: 5px;
+        }
+
+        button:hover {
+            background: #1177bb;
+        }
+
+        button.danger {
+            background: #c94756;
+        }
+
+        button.danger:hover {
+            background: #d85965;
+        }
+
+        .output {
+            background: #1e1e1e;
+            border: 1px solid #3e3e42;
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 4px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .output h3 {
+            color: #4ec9b0;
+            margin-bottom: 10px;
+        }
+
+        .log {
+            margin: 5px 0;
+            padding: 8px;
+            background: #252526;
+            border-left: 3px solid #4ec9b0;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+        }
+
+        .log.success {
+            border-left-color: #4ec9b0;
+        }
+
+        .log.error {
+            border-left-color: #f48771;
+        }
+
+        .log.info {
+            border-left-color: #3794ff;
+        }
+
+        pre {
+            margin: 5px 0;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .stat-box {
+            background: #1e1e1e;
+            padding: 15px;
+            border: 1px solid #3e3e42;
+            border-radius: 3px;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: #9cdcfe;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #4ec9b0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Trading API Test Console</h1>
+
+        <div class="grid">
+            <!-- Account Card -->
+            <div class="card">
+                <h2>📊 Account Info</h2>
+                <div id="account-info" class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-label">Balance</div>
+                        <div class="stat-value" id="balance">$0</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">P/L</div>
+                        <div class="stat-value" id="profit-loss">$0</div>
+                    </div>
+                </div>
+                <button onclick="loadAccountInfo()">Refresh Account</button>
+                <button onclick="loadProfitLoss()">Get P/L Report</button>
+            </div>
+
+            <!-- Create Trade Card -->
+            <div class="card">
+                <h2>💰 Create Trade</h2>
+                <div class="form-group">
+                    <label>Symbol</label>
+                    <input type="text" id="trade-symbol" value="BTC" placeholder="BTC, ETH, etc">
+                </div>
+                <div class="form-group">
+                    <label>Type</label>
+                    <select id="trade-type">
+                        <option value="buy">Buy</option>
+                        <option value="sell">Sell</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Amount</label>
+                    <input type="number" id="trade-amount" value="0.1" step="0.001">
+                </div>
+                <div class="form-group">
+                    <label>Price (USD)</label>
+                    <input type="number" id="trade-price" value="67000" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>Fee (USD)</label>
+                    <input type="number" id="trade-fee" value="0" step="0.01">
+                </div>
+                <button onclick="createTrade()">Execute Trade</button>
+            </div>
+
+            <!-- Create Order Card -->
+            <div class="card">
+                <h2>📋 Create Order</h2>
+                <div class="form-group">
+                    <label>Symbol</label>
+                    <input type="text" id="order-symbol" value="BTC">
+                </div>
+                <div class="form-group">
+                    <label>Type</label>
+                    <select id="order-type">
+                        <option value="buy">Buy</option>
+                        <option value="sell">Sell</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Order Type</label>
+                    <select id="order-order-type">
+                        <option value="market">Market</option>
+                        <option value="limit">Limit</option>
+                        <option value="stop">Stop</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Amount</label>
+                    <input type="number" id="order-amount" value="0.1" step="0.001">
+                </div>
+                <div class="form-group">
+                    <label>Limit Price</label>
+                    <input type="number" id="order-price" value="65000" step="0.01">
+                </div>
+                <button onclick="createOrder()">Create Order</button>
+                <button onclick="loadOrders()">View Orders</button>
+            </div>
+        </div>
+
+        <div class="grid">
+            <!-- Portfolio Card -->
+            <div class="card">
+                <h2>💼 Portfolio</h2>
+                <button onclick="loadPortfolio()">Load Portfolio</button>
+                <button onclick="updatePortfolioValues()">Update Values (Current Prices)</button>
+                <div id="portfolio-list"></div>
+            </div>
+
+            <!-- Trades Card -->
+            <div class="card">
+                <h2>📈 Recent Trades</h2>
+                <div class="form-group">
+                    <label>Filter by Symbol (optional)</label>
+                    <input type="text" id="filter-symbol" placeholder="Leave empty for all">
+                </div>
+                <button onclick="loadTrades()">Load Trades</button>
+                <div id="trades-list"></div>
+            </div>
+
+            <!-- Statistics Card -->
+            <div class="card">
+                <h2>📊 Statistics</h2>
+                <button onclick="loadStatistics()">Load Statistics</button>
+                <button onclick="loadTradeSummary()">Trade Summary</button>
+                <div id="stats-display"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>⚠️ Admin Actions</h2>
+            <button class="danger" onclick="clearAllData()">Clear All Data (Reset)</button>
+        </div>
+
+        <div class="output" id="output">
+            <h3>Console Output</h3>
+            <div id="logs"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000';
+        const logsContainer = document.getElementById('logs');
+
+        function log(message, type = 'info') {
+            const div = document.createElement('div');
+            div.className = `log ${type}`;
+            div.innerHTML = `<div>[${new Date().toLocaleTimeString()}] ${message}</div>`;
+            logsContainer.insertBefore(div, logsContainer.firstChild);
+        }
+
+        function logJson(label, data) {
+            log(`${label}:<pre>${JSON.stringify(data, null, 2)}</pre>`, 'info');
+        }
+
+        // Account functions
+        async function loadAccountInfo() {
+            try {
+                const response = await fetch(`${API_BASE}/api/trading/account/1`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('balance').textContent = `$${data.data.current_balance.toFixed(2)}`;
+                    logJson('Account Info', data.data);
+                } else {
+                    log('Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                log('Error: ' + error.message, 'error');
+            }
+        }
+
+        async function loadProfitLoss() {
+            try {
+                const response = await fetch(`${API_BASE}/api/trading/profit-loss`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('profit-loss').textContent = `$${data.data.profit_loss.toFixed(2)}`;
+                    document.getElementById('profit-loss').style.color = data.data.profit_loss >= 0 ? '#4ec9b0' : '#f48771';
+                    logJson('Profit/Loss Report', data.data);
+                } else {
+                    log('Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                log('Error: ' + error.message, 'error');
+            }
+        }
+
+        // Trade functions
+        async function createTrade() {
+            try {
+                const response = await fetch(`${API_BASE}/api/trading/trades`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        symbol: document.getElementById('trade-symbol').value,
+                        type: document.getElementById('trade-type').value,
+                        amount: parseFloat(document.getElementById('trade-amount').value),
+                        price: parseFloat(document.getElementById('trade-price').value),
+                        fee: parseFloat(document.getElementById('trade-fee').value)
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    log('✅ Trade created successfully!', 'success');
+                    logJson('Trade Details', data.data);
+                    loadAccountInfo();
+                    loadTrades();
+                } else {
+                    log('❌ Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                log('❌ Error: ' + error.message, 'error');
+            }
+        }
+
+        async function loadTrades() {
+            try {
+                const filterSymbol = document.getElementById('filter-symbol').value;
+                let url = `${API_BASE}/api/trading/trades?limit=10`;
+                if (filterSymbol) url += `&symbol=${filterSymbol}`;
+
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const list = document.getElementById('trades-list');
+                    list.innerHTML = '<div style="margin-top: 10px;">';
+                    data.data.forEach(trade => {
+                        list.innerHTML += `
+                            <div style="background: #1e1e1e; padding: 8px; margin: 5px 0; border-left: 3px solid ${trade.type === 'buy' ? '#4ec9b0' : '#f48771'}">
+                                <strong>${trade.symbol}</strong> - ${trade.type.toUpperCase()}<br>
+                                ${trade.amount} @ $${trade.price} = $${trade.total.toFixed(2)}<br>
+                                <small>${new Date(trade.created_at).toLocaleString()}</small>
+                            </div>
+                        `;
+                    });
+                    list.innerHTML += '</div>';
+                    log(`Loaded ${data.count} trades`, 'success');
+                } else {
+                    log('Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                log('Error: ' + error.message, 'error');
+            }
+        }
+
+        // Order functions
+        async function createOrder() {
+            try {
+                const response = await fetch(`${API_BASE}/api/trading/orders`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        symbol: document.getElementById('order-symbol').value,
+                        type: document.getElementById('order-type').value,
+                        order_type: document.getElementById('order-order-type').value,
+                        amount: parseFloat(document.getElementById('order-amount').value),
+                        price: parseFloat(document.getElementById('order-price').value)
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    log('✅ Order created successfully!', 'success');
+                    logJson('Order Details', data.data);
+                } else {
+                    log('❌ Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                log('❌ Error: ' + error.message, 'error');
+            }
+        }
+
+        async function loadOrders() {
+            try {
+                const response = await fetch(`${API_BASE}/api/trading/orders`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    logJson(`Orders (${data.count})`, data.data);
+                } else {
+                    log('Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                log('Error: ' + error.message, 'error');
+            }
+        }
+
+        // Portfolio functions
+        async function loadPortfolio() {
+            try {
+                const response = await fetch(`${API_BASE}/api/trading/portfolio`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const list = document.getElementById('portfolio-list');
+                    list.innerHTML = '<div style="margin-top: 10px;">';
+                    data.data.forEach(pos => {
+                        const pl = pos.profit_loss || 0;
+                        list.innerHTML += `
+                            <div style="background: #1e1e1e; padding: 10px; margin: 5px 0;">
+                                <strong>${pos.symbol}</strong><br>
+                                Amount: ${pos.total_amount.toFixed(4)}<br>
+                                Avg Price: $${pos.average_price.toFixed(2)}<br>
+                                Current Value: $${(pos.current_value || 0).toFixed(2)}<br>
+                                P/L: <span style="color: ${pl >= 0 ? '#4ec9b0' : '#f48771'}">$${pl.toFixed(2)}</span>
+                            </div>
+                        `;
+                    });
+                    list.innerHTML += '</div>';
+                    log(`Loaded ${data.count} portfolio positions`, 'success');
+                } else {
+                    log('Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                log('Error: ' + error.message, 'error');
+            }
+        }
+
+        async function updatePortfolioValues() {
+            try {
+                // Fetch current prices from HTX
+                const btcResponse = await fetch(`${API_BASE}/api/ticker/btcusdt`);
+                const ethResponse = await fetch(`${API_BASE}/api/ticker/ethusdt`);
+                
+                const btcData = await btcResponse.json();
+                const ethData = await ethResponse.json();
+
+                const prices = {
+                    BTC: btcData.tick?.close || 67000,
+                    ETH: ethData.tick?.close || 3200,
+                    USDT: 1.00
+                };
+
+                const response = await fetch(`${API_BASE}/api/trading/portfolio/update-values`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prices })
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    log('✅ Portfolio values updated with current prices', 'success');
+                    logJson('Updated Prices', prices);
+                    loadPortfolio();
+                    loadProfitLoss();
+                } else {
+                    log('Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                log('Error: ' + error.message, 'error');
+            }
+        }
+
+        // Statistics functions
+        async function loadStatistics() {
+            try {
+                const response = await fetch(`${API_BASE}/api/trading/statistics`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const display = document.getElementById('stats-display');
+                    const stats = data.data;
+                    display.innerHTML = `
+                        <div class="stats-grid" style="margin-top: 10px;">
+                            <div class="stat-box">
+                                <div class="stat-label">Total Trades</div>
+                                <div class="stat-value">${stats.total_trades}</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-label">Buys</div>
+                                <div class="stat-value">${stats.total_buys}</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-label">Sells</div>
+                                <div class="stat-value">${stats.total_sells}</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-label">Total Fees</div>
+                                <div class="stat-value">$${(stats.total_fees || 0).toFixed(2)}</div>
+                            </div>
+                        </div>
+                    `;
+                    logJson('Statistics', stats);
+                } else {
+                    log('Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                log('Error: ' + error.message, 'error');
+            }
+        }
+
+        async function loadTradeSummary() {
+            try {
+                const response = await fetch(`${API_BASE}/api/trading/summary`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    logJson('Trade Summary', data.data);
+                } else {
+                    log('Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                log('Error: ' + error.message, 'error');
+            }
+        }
+
+        // Admin functions
+        async function clearAllData() {
+            if (!confirm('⚠️ This will delete all trades, orders, and reset balances. Continue?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/api/trading/clear-all`, {
+                    method: 'DELETE'
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    log('✅ All data cleared successfully', 'success');
+                    loadAccountInfo();
+                    loadTrades();
+                    loadPortfolio();
+                } else {
+                    log('Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                log('Error: ' + error.message, 'error');
+            }
+        }
+
+        // Initialize
+        window.addEventListener('DOMContentLoaded', () => {
+            log('Trading API Test Console loaded', 'success');
+            loadAccountInfo();
+            loadProfitLoss();
+            loadTrades();
+        });
+    </script>
+</body>
+</html>
+

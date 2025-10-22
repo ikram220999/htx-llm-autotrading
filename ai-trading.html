@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Trading Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border: 1px solid #ddd;
+        }
+
+        .header {
+            background: #333;
+            color: white;
+            padding: 20px;
+            border-bottom: 3px solid #000;
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            font-weight: normal;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 0.9rem;
+            color: #ccc;
+        }
+
+        .content {
+            padding: 20px;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: #fafafa;
+            border: 1px solid #ddd;
+            padding: 20px;
+        }
+
+        .card h2 {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: #333;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .balance-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            background: white;
+            border: 1px solid #ddd;
+            margin-bottom: 10px;
+        }
+
+        .balance-label {
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .balance-value {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #000;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .stat-item {
+            background: white;
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: #666;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #000;
+        }
+
+        .stat-value.green {
+            color: #080;
+        }
+
+        .stat-value.red {
+            color: #c00;
+        }
+
+        .stat-value.blue {
+            color: #0066cc;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            background: #333;
+            color: white;
+            border: 1px solid #000;
+            font-size: 0.9rem;
+            cursor: pointer;
+            font-family: Arial, Helvetica, sans-serif;
+            margin-right: 10px;
+        }
+
+        .btn:hover {
+            background: #555;
+        }
+
+        .btn:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+
+        .btn.success {
+            background: #080;
+            border-color: #060;
+        }
+
+        .btn.success:hover {
+            background: #0a0;
+        }
+
+        .btn.danger {
+            background: #c00;
+            border-color: #a00;
+        }
+
+        .btn.danger:hover {
+            background: #e00;
+        }
+
+        .btn.small {
+            padding: 5px 10px;
+            font-size: 0.8rem;
+        }
+
+        .control-section {
+            margin-bottom: 20px;
+            padding: 20px;
+            background: #fafafa;
+            border: 1px solid #ddd;
+        }
+
+        .control-section h2 {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .signals-list {
+            max-height: 500px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            background: white;
+        }
+
+        .signal-item {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .signal-item:last-child {
+            border-bottom: none;
+        }
+
+        .signal-badge {
+            padding: 5px 10px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            border-radius: 3px;
+        }
+
+        .signal-badge.buy {
+            background: #e8f5e8;
+            color: #080;
+            border: 1px solid #080;
+        }
+
+        .signal-badge.sell {
+            background: #ffe8e8;
+            color: #c00;
+            border: 1px solid #c00;
+        }
+
+        .signal-badge.hold {
+            background: #f0f0f0;
+            color: #666;
+            border: 1px solid #999;
+        }
+
+        .signal-info {
+            font-size: 0.85rem;
+        }
+
+        .signal-info strong {
+            color: #333;
+        }
+
+        .signal-info .confidence {
+            display: inline-block;
+            margin-left: 10px;
+            padding: 2px 8px;
+            background: #e8f0ff;
+            border-radius: 3px;
+            font-size: 0.75rem;
+        }
+
+        .signal-status {
+            font-size: 0.75rem;
+            padding: 3px 8px;
+            border-radius: 3px;
+        }
+
+        .signal-status.pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .signal-status.executed {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .signal-status.cancelled {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+            font-style: italic;
+        }
+
+        .alert {
+            padding: 15px;
+            margin-bottom: 20px;
+            border: 1px solid;
+            border-radius: 3px;
+        }
+
+        .alert.info {
+            background: #e8f0ff;
+            border-color: #6ba4ff;
+            color: #003d82;
+        }
+
+        .alert.success {
+            background: #e8f5e8;
+            border-color: #6bff6b;
+            color: #006400;
+        }
+
+        .alert.warning {
+            background: #fff3cd;
+            border-color: #ffc107;
+            color: #856404;
+        }
+
+        .alert.error {
+            background: #ffe8e8;
+            border-color: #ff6b6b;
+            color: #c00;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            color: #333;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #999;
+            font-size: 0.9rem;
+        }
+
+        .timestamp {
+            font-size: 0.75rem;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 AI Trading Dashboard</h1>
+            <p>Automated Trading Analysis & Execution</p>
+        </div>
+
+        <div class="content">
+            <div id="alert-container"></div>
+
+            <!-- Dashboard Grid -->
+            <div class="dashboard-grid">
+                <!-- Balances -->
+                <div class="card">
+                    <h2>💰 Current Balances</h2>
+                    <div id="balances-container" class="loading">Loading...</div>
+                </div>
+
+                <!-- Statistics -->
+                <div class="card">
+                    <h2>📊 Trading Statistics</h2>
+                    <div id="stats-container" class="loading">Loading...</div>
+                </div>
+            </div>
+
+            <!-- Auto-Trading Control -->
+            <div class="control-section">
+                <h2>🤖 Auto-Trading Control</h2>
+                <div id="auto-status-alert"></div>
+                
+                <div id="auto-status-container" class="loading">Loading status...</div>
+                
+                <div style="margin-top: 15px;">
+                    <button class="btn success" id="start-btn" onclick="startAutoTrading()">▶️ Start Auto-Trading</button>
+                    <button class="btn danger" id="stop-btn" onclick="stopAutoTrading()" disabled>⏹️ Stop Auto-Trading</button>
+                    <button class="btn" onclick="refreshAll()">🔄 Refresh All</button>
+                    <button class="btn" onclick="runDebugCheck()" style="background: #0066cc;">🔍 Debug Check</button>
+                </div>
+            </div>
+
+            <!-- Debug Info Section -->
+            <div class="control-section" id="debug-section" style="display: none;">
+                <h2>🔍 Debug Information</h2>
+                <div id="debug-container"></div>
+            </div>
+
+            <!-- Manual Analysis Control -->
+            <div class="control-section">
+                <h2>🎯 Manual Analysis</h2>
+                <div class="alert info">
+                    <strong>Manual Mode:</strong> Analyze current market data once without starting auto-trading.
+                </div>
+                
+                <div class="input-group">
+                    <label for="symbol-input">Trading Symbol:</label>
+                    <input type="text" id="symbol-input" value="ethusdt" placeholder="ethusdt">
+                </div>
+
+                <button class="btn" onclick="runAnalysis()">🔍 Analyze Once</button>
+            </div>
+
+            <!-- Pending Signals -->
+            <div class="control-section">
+                <h2>⏳ Pending Signals</h2>
+                <div id="pending-signals-container" class="loading">Loading...</div>
+            </div>
+
+            <!-- Signal History -->
+            <div class="control-section">
+                <h2>📜 Signal History</h2>
+                <div id="signal-history-container" class="loading">Loading...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000';
+        let currentPrice = 0;
+
+        // Load balances
+        async function loadBalances() {
+            try {
+                const response = await fetch(`${API_BASE}/api/ai-trading/balances?symbol=eth`);
+                const data = await response.json();
+
+                if (data.success) {
+                    const container = document.getElementById('balances-container');
+                    container.innerHTML = `
+                        <div class="balance-item">
+                            <span class="balance-label">USDT Balance</span>
+                            <span class="balance-value">$${data.data.usdtBalance.toFixed(2)}</span>
+                        </div>
+                        <div class="balance-item">
+                            <span class="balance-label">ETH Holdings</span>
+                            <span class="balance-value">${data.data.holdings.amount.toFixed(4)} ETH</span>
+                        </div>
+                        <div class="balance-item">
+                            <span class="balance-label">Avg ETH Price</span>
+                            <span class="balance-value">$${data.data.holdings.averagePrice.toFixed(2)}</span>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error loading balances:', error);
+            }
+        }
+
+        // Load statistics
+        async function loadStatistics() {
+            try {
+                const response = await fetch(`${API_BASE}/api/ai-trading/statistics`);
+                const data = await response.json();
+
+                if (data.success) {
+                    const stats = data.data;
+                    const container = document.getElementById('stats-container');
+                    container.innerHTML = `
+                        <div class="stat-grid">
+                            <div class="stat-item">
+                                <div class="stat-label">Total Signals</div>
+                                <div class="stat-value">${stats.total_signals || 0}</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-label">Executed</div>
+                                <div class="stat-value green">${stats.executed || 0}</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-label">Pending</div>
+                                <div class="stat-value blue">${stats.pending || 0}</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-label">Avg Confidence</div>
+                                <div class="stat-value">${stats.avg_confidence ? (stats.avg_confidence * 100).toFixed(0) + '%' : 'N/A'}</div>
+                            </div>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error loading statistics:', error);
+            }
+        }
+
+        // Load pending signals
+        async function loadPendingSignals() {
+            try {
+                const response = await fetch(`${API_BASE}/api/ai-trading/signals?status=pending&limit=10`);
+                const data = await response.json();
+
+                const container = document.getElementById('pending-signals-container');
+
+                if (!data.success || data.count === 0) {
+                    container.innerHTML = '<div class="loading">No pending signals</div>';
+                    return;
+                }
+
+                let html = '<div class="signals-list">';
+                data.data.forEach(signal => {
+                    html += `
+                        <div class="signal-item">
+                            <span class="signal-badge ${signal.signal_type}">${signal.signal_type}</span>
+                            <div class="signal-info">
+                                <strong>${signal.symbol}</strong> 
+                                <span class="confidence">Confidence: ${(signal.confidence * 100).toFixed(0)}%</span>
+                                <br>
+                                Price: $${signal.current_price.toFixed(2)} | 
+                                Trigger: $${signal.trigger_price ? signal.trigger_price.toFixed(2) : 'N/A'} | 
+                                Amount: ${signal.suggested_amount ? signal.suggested_amount.toFixed(4) : 'N/A'}
+                                <br>
+                                <small>${signal.analysis}</small>
+                                <div class="timestamp">${new Date(signal.created_at).toLocaleString()}</div>
+                            </div>
+                            <div>
+                                <button class="btn small success" onclick="executeSignal(${signal.id})">Execute</button>
+                                <button class="btn small danger" onclick="cancelSignal(${signal.id})">Cancel</button>
+                            </div>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+                container.innerHTML = html;
+            } catch (error) {
+                console.error('Error loading pending signals:', error);
+            }
+        }
+
+        // Load signal history
+        async function loadSignalHistory() {
+            try {
+                const response = await fetch(`${API_BASE}/api/ai-trading/signals?limit=20`);
+                const data = await response.json();
+
+                const container = document.getElementById('signal-history-container');
+
+                if (!data.success || data.count === 0) {
+                    container.innerHTML = '<div class="loading">No signals yet</div>';
+                    return;
+                }
+
+                let html = '<div class="signals-list">';
+                data.data.forEach(signal => {
+                    html += `
+                        <div class="signal-item">
+                            <span class="signal-badge ${signal.signal_type}">${signal.signal_type}</span>
+                            <div class="signal-info">
+                                <strong>${signal.symbol}</strong> 
+                                <span class="confidence">Confidence: ${(signal.confidence * 100).toFixed(0)}%</span>
+                                <span class="signal-status ${signal.status}">${signal.status}</span>
+                                <br>
+                                Price: $${signal.current_price.toFixed(2)} | 
+                                Amount: ${signal.suggested_amount ? signal.suggested_amount.toFixed(4) : 'N/A'}
+                                <br>
+                                <small>${signal.analysis}</small>
+                                <div class="timestamp">${new Date(signal.created_at).toLocaleString()}</div>
+                            </div>
+                            <div></div>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+                container.innerHTML = html;
+            } catch (error) {
+                console.error('Error loading signal history:', error);
+            }
+        }
+
+        // Run AI analysis
+        async function runAnalysis() {
+            try {
+                showAlert('info', '🔍 Running AI analysis... This may take a few seconds.');
+                
+                const symbol = document.getElementById('symbol-input').value.toLowerCase();
+
+                // First, fetch current market data
+                const klineResponse = await fetch(`${API_BASE}/api/kline/${symbol}?period=15min&size=100`);
+                const klineData = await klineResponse.json();
+
+                if (klineData.status === 'error') {
+                    throw new Error('Failed to fetch market data');
+                }
+
+                // Get current price
+                const tickerResponse = await fetch(`${API_BASE}/api/ticker/${symbol}`);
+                const tickerData = await tickerResponse.json();
+                currentPrice = tickerData.tick.close;
+
+                // Run AI analysis
+                const analysisResponse = await fetch(`${API_BASE}/api/ai-trading/analyze`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        candlestickData: klineData.data,
+                        currentPrice: currentPrice,
+                        symbol: symbol
+                    })
+                });
+
+                const result = await analysisResponse.json();
+
+                if (result.success) {
+                    if (result.executionResult) {
+                        if (result.executionResult.success) {
+                            showAlert('success', `✅ Trade executed! ${result.executionResult.message}`);
+                        } else {
+                            showAlert('warning', `⚠️ Signal created but not executed: ${result.executionResult.error}`);
+                        }
+                    } else {
+                        showAlert('info', `📋 Signal created: ${result.recommendation.action.toUpperCase()} with ${(result.recommendation.confidence * 100).toFixed(0)}% confidence`);
+                    }
+                    
+                    // Refresh all data
+                    refreshAll();
+                } else {
+                    showAlert('error', `❌ Analysis failed: ${result.error}`);
+                }
+            } catch (error) {
+                showAlert('error', `❌ Error: ${error.message}`);
+            }
+        }
+
+        // Execute a signal
+        async function executeSignal(signalId) {
+            if (!confirm('Are you sure you want to execute this signal?')) {
+                return;
+            }
+
+            try {
+                // Get current price
+                const symbol = document.getElementById('symbol-input').value.toLowerCase();
+                const tickerResponse = await fetch(`${API_BASE}/api/ticker/${symbol}`);
+                const tickerData = await tickerResponse.json();
+                const currentPrice = tickerData.tick.close;
+
+                const response = await fetch(`${API_BASE}/api/ai-trading/signals/${signalId}/execute`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ currentPrice })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('success', `✅ ${result.message}`);
+                    refreshAll();
+                } else {
+                    showAlert('error', `❌ ${result.error}`);
+                }
+            } catch (error) {
+                showAlert('error', `❌ Error: ${error.message}`);
+            }
+        }
+
+        // Cancel a signal
+        async function cancelSignal(signalId) {
+            if (!confirm('Are you sure you want to cancel this signal?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/api/ai-trading/signals/${signalId}`, {
+                    method: 'DELETE'
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('info', '📋 Signal cancelled');
+                    refreshAll();
+                }
+            } catch (error) {
+                showAlert('error', `❌ Error: ${error.message}`);
+            }
+        }
+
+        // Show alert
+        function showAlert(type, message) {
+            const container = document.getElementById('alert-container');
+            const alert = document.createElement('div');
+            alert.className = `alert ${type}`;
+            alert.textContent = message;
+            container.innerHTML = '';
+            container.appendChild(alert);
+
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                alert.remove();
+            }, 5000);
+        }
+
+        // Refresh all data
+        function refreshAll() {
+            loadBalances();
+            loadStatistics();
+            loadPendingSignals();
+            loadSignalHistory();
+        }
+
+        // Load auto-trading status
+        async function loadAutoTradingStatus() {
+            try {
+                const response = await fetch(`${API_BASE}/api/ai-trading/status`);
+                const data = await response.json();
+
+                if (data.success) {
+                    const status = data.data;
+                    const container = document.getElementById('auto-status-container');
+                    const alertContainer = document.getElementById('auto-status-alert');
+
+                    if (status.isRunning) {
+                        alertContainer.innerHTML = '<div class="alert success">✅ Auto-trading is ACTIVE - monitoring real-time price changes</div>';
+                        document.getElementById('start-btn').disabled = true;
+                        document.getElementById('stop-btn').disabled = false;
+
+                        const minutesSinceAnalysis = status.timeSinceLastAnalysis 
+                            ? Math.floor(status.timeSinceLastAnalysis / 60)
+                            : 'N/A';
+
+                        const lastCandleTime = status.timeframe.lastCandleTime 
+                            ? new Date(status.timeframe.lastCandleTime).toLocaleTimeString()
+                            : 'N/A';
+                        
+                        const nextCandleTime = status.timeframe.nextCandleEstimate
+                            ? new Date(status.timeframe.nextCandleEstimate).toLocaleTimeString()
+                            : 'N/A';
+                        
+                        container.innerHTML = `
+                            <div class="stat-grid">
+                                <div class="stat-item">
+                                    <div class="stat-label">Status</div>
+                                    <div class="stat-value green">RUNNING</div>
+                                </div>
+                                <div class="stat-item">
+                                    <div class="stat-label">Last Price</div>
+                                    <div class="stat-value">$${status.lastPrice ? status.lastPrice.toFixed(2) : 'N/A'}</div>
+                                </div>
+                                <div class="stat-item">
+                                    <div class="stat-label">Last Analysis</div>
+                                    <div class="stat-value">${minutesSinceAnalysis} min ago</div>
+                                </div>
+                                <div class="stat-item">
+                                    <div class="stat-label">Volatility</div>
+                                    <div class="stat-value">${(status.currentVolatility * 100).toFixed(2)}%</div>
+                                </div>
+                            </div>
+                            <div style="margin-top: 15px; padding: 10px; background: #fff3e0; border: 1px solid #ff9800;">
+                                <strong>⚡ 1-Min Candle Tracking (FAST TRADING):</strong><br>
+                                • Last candle closed: ${lastCandleTime}<br>
+                                • Next candle estimate: ${nextCandleTime}<br>
+                                • Timeframe: ${status.timeframe.primary}
+                            </div>
+                            <div style="margin-top: 10px; padding: 10px; background: white; border: 1px solid #ddd;">
+                                <strong>📊 Trigger Priorities:</strong><br>
+                                1. ⚡ 1-min candle close (PRIMARY - FAST)<br>
+                                2. 🚨 Urgent change: ±${(status.config.urgentPriceThreshold * 100).toFixed(1)}%<br>
+                                3. 📈 Price change: ±${(status.config.priceChangeThreshold * 100).toFixed(1)}%<br>
+                                4. ⏰ Max time: ${status.config.maxInterval} min<br>
+                                5. 🎯 Trigger prices: ${status.pendingTriggers.length} tracked<br>
+                                <br>
+                                • Min interval: ${status.config.minInterval} min<br>
+                                • Consecutive holds: ${status.consecutiveHolds}
+                            </div>
+                            <div style="margin-top: 10px; padding: 10px; background: #fffef0; border: 1px solid #ffc107;">
+                                <strong>💰 Money Management:</strong><br>
+                                • Max Risk per Trade: ${(status.moneyManagement.maxRiskPerTrade * 100).toFixed(1)}%<br>
+                                • Conservative Risk: ${(status.moneyManagement.conservativeRisk * 100).toFixed(1)}%<br>
+                                • Max Position Size: ${(status.moneyManagement.maxPositionSize * 100).toFixed(0)}%<br>
+                                • Min Trade Amount: $${status.moneyManagement.minTradeAmount}<br>
+                                <br>
+                                <strong>Current Portfolio:</strong><br>
+                                • USDT Balance: $${status.moneyManagement.currentBalance.toFixed(2)}<br>
+                                • ETH Holdings: ${status.moneyManagement.currentHoldings.amount.toFixed(4)} ETH
+                            </div>
+                        `;
+                    } else {
+                        alertContainer.innerHTML = '<div class="alert warning">⏹️ Auto-trading is STOPPED</div>';
+                        document.getElementById('start-btn').disabled = false;
+                        document.getElementById('stop-btn').disabled = true;
+
+                        container.innerHTML = `
+                            <div style="text-align: center; padding: 20px; color: #666;">
+                                Auto-trading is not running. Click "Start Auto-Trading" to begin monitoring market.
+                            </div>
+                        `;
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading auto-trading status:', error);
+            }
+        }
+
+        // Start auto-trading
+        async function startAutoTrading() {
+            if (!confirm('Start auto-trading? The system will monitor prices and trade automatically based on AI signals.')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/api/ai-trading/start`, {
+                    method: 'POST'
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('success', '✅ Auto-trading started! Monitoring market in real-time...');
+                    loadAutoTradingStatus();
+                } else {
+                    showAlert('error', `❌ ${result.error}`);
+                }
+            } catch (error) {
+                showAlert('error', `❌ Error: ${error.message}`);
+            }
+        }
+
+        // Stop auto-trading
+        async function stopAutoTrading() {
+            if (!confirm('Stop auto-trading?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/api/ai-trading/stop`, {
+                    method: 'POST'
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('info', '⏹️ Auto-trading stopped');
+                    loadAutoTradingStatus();
+                } else {
+                    showAlert('error', `❌ ${result.error}`);
+                }
+            } catch (error) {
+                showAlert('error', `❌ Error: ${error.message}`);
+            }
+        }
+
+        // Run debug check
+        async function runDebugCheck() {
+            try {
+                const response = await fetch(`${API_BASE}/api/ai-trading/debug`);
+                const result = await response.json();
+
+                if (result.success) {
+                    const data = result.data;
+                    const debugSection = document.getElementById('debug-section');
+                    const debugContainer = document.getElementById('debug-container');
+
+                    // Show debug section
+                    debugSection.style.display = 'block';
+
+                    // Build debug display
+                    let html = '<div style="background: #f9f9f9; padding: 15px; border: 1px solid #ddd; margin-bottom: 15px;">';
+                    html += '<h3>📋 Checklist:</h3>';
+                    
+                    data.checklist.forEach(item => {
+                        const isError = item.includes('❌');
+                        const isWarning = item.includes('⚠️');
+                        const color = isError ? '#c00' : (isWarning ? '#f90' : '#080');
+                        html += `<div style="margin: 5px 0; color: ${color}; font-weight: bold;">${item}</div>`;
+                    });
+                    html += '</div>';
+
+                    html += '<div class="stat-grid" style="margin-bottom: 15px;">';
+                    html += `
+                        <div class="stat-item">
+                            <div class="stat-label">Auto-Trading</div>
+                            <div class="stat-value ${data.autoTrading.isRunning ? 'green' : 'red'}">
+                                ${data.autoTrading.isRunning ? 'RUNNING' : 'STOPPED'}
+                            </div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-label">OpenAI</div>
+                            <div class="stat-value ${data.openAI.configured ? 'green' : 'red'}">
+                                ${data.openAI.configured ? 'CONFIGURED' : 'NOT SET'}
+                            </div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-label">WebSocket</div>
+                            <div class="stat-value ${data.webSocket.connected ? 'green' : 'red'}">
+                                ${data.webSocket.connected ? 'CONNECTED' : 'DISCONNECTED'}
+                            </div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-label">Price Updates</div>
+                            <div class="stat-value ${data.autoTrading.priceUpdatesReceived ? 'green' : 'red'}">
+                                ${data.autoTrading.priceUpdatesReceived ? 'RECEIVING' : 'NONE'}
+                            </div>
+                        </div>
+                    `;
+                    html += '</div>';
+
+                    html += '<div style="background: white; padding: 15px; border: 1px solid #ddd;">';
+                    html += '<h3>🔧 Details:</h3>';
+                    html += `<strong>Last Price:</strong> ${data.autoTrading.lastPrice ? '$' + data.autoTrading.lastPrice : 'None'}<br>`;
+                    html += `<strong>Last Analysis:</strong> ${data.autoTrading.lastAnalysisTime || 'Never'}<br>`;
+                    html += `<strong>Trading Timeframe:</strong> ${data.webSocket.tradingTimeframe} ⏰<br>`;
+                    html += `<strong>WebSocket Subscriptions:</strong> ${data.webSocket.subscriptions}<br>`;
+                    html += `<strong>Total Signals Created:</strong> ${data.recentSignals.count}<br>`;
+                    html += `<strong>Consecutive Holds:</strong> ${data.triggers.consecutiveHolds}<br>`;
+                    
+                    if (data.webSocket.autoTradingSubscriptions) {
+                        html += `<strong>Auto-Trading Subscriptions:</strong><br>`;
+                        data.webSocket.autoTradingSubscriptions.forEach(sub => {
+                            const isActive = data.webSocket.activeSubscriptions.includes(sub);
+                            const status = isActive ? '✅' : '❌';
+                            html += `&nbsp;&nbsp;${status} ${sub}<br>`;
+                        });
+                    }
+                    
+                    if (data.webSocket.activeSubscriptions.length > 0) {
+                        html += `<strong>All Active Subscriptions:</strong><br>`;
+                        data.webSocket.activeSubscriptions.forEach(sub => {
+                            html += `&nbsp;&nbsp;• ${sub}<br>`;
+                        });
+                    }
+                    html += '</div>';
+
+                    html += '<div style="margin-top: 15px; padding: 15px; background: #fffacd; border: 1px solid #ffd700;">';
+                    html += '<h3>💡 Quick Fixes:</h3>';
+                    if (!data.autoTrading.isRunning) {
+                        html += '1. Click "▶️ Start Auto-Trading" button above<br>';
+                    }
+                    if (!data.openAI.configured) {
+                        html += '2. Add OPENAI_API_KEY to .env file and restart server<br>';
+                    }
+                    if (!data.webSocket.connected) {
+                        html += '3. Restart the server to reconnect WebSocket<br>';
+                    }
+                    if (data.webSocket.subscriptions === 0) {
+                        html += '4. Open http://localhost:3000 (main chart page) to establish subscriptions<br>';
+                    }
+                    if (!data.autoTrading.priceUpdatesReceived) {
+                        html += '5. Wait 10-30 seconds for price updates to start flowing<br>';
+                    }
+                    html += '</div>';
+
+                    debugContainer.innerHTML = html;
+
+                    // Scroll to debug section
+                    debugSection.scrollIntoView({ behavior: 'smooth' });
+                } else {
+                    showAlert('error', '❌ Debug check failed');
+                }
+            } catch (error) {
+                showAlert('error', `❌ Error: ${error.message}`);
+            }
+        }
+
+        // Refresh all data
+        function refreshAll() {
+            loadBalances();
+            loadStatistics();
+            loadPendingSignals();
+            loadSignalHistory();
+            loadAutoTradingStatus();
+        }
+
+        // Initialize
+        window.addEventListener('DOMContentLoaded', () => {
+            refreshAll();
+            
+            // Auto-refresh every 10 seconds (including auto-trading status)
+            setInterval(refreshAll, 10000);
+        });
+    </script>
+</body>
+</html>
+
