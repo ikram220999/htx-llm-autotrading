@@ -404,15 +404,15 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>HTX Market Data</h1>
-            <p>Candlestick Chart Viewer</p>
+            <h1>HTX Market Data - ETH/USDT</h1>
+            <p>Ethereum Candlestick Chart Viewer</p>
         </div>
 
         <div class="controls">
             <div class="control-row">
                 <div class="control-group">
                     <label for="symbol">Trading Pair:</label>
-                    <input type="text" id="symbol" value="btcusdt">
+                    <input type="text" id="symbol" value="ethusdt" readonly style="background: #f5f5f5; cursor: not-allowed;">
                 </div>
 
                 <div class="control-group">
@@ -543,7 +543,7 @@
         let reconnectTimer = null;
         const API_BASE = 'http://localhost:3000';
         const WS_URL = 'ws://localhost:3000';  // Connect to local WebSocket server (not HTX directly)
-        let currentSymbol = 'btcusdt';
+        let currentSymbol = 'ethusdt';
         let currentPeriod = '1day';
         let updateCounter = 0;
 

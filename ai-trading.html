@@ -561,7 +561,7 @@
                 const symbol = document.getElementById('symbol-input').value.toLowerCase();
 
                 // First, fetch current market data
-                const klineResponse = await fetch(`${API_BASE}/api/kline/${symbol}?period=15min&size=100`);
+                const klineResponse = await fetch(`${API_BASE}/api/kline/${symbol}?period=5min&size=50`);
                 const klineData = await klineResponse.json();
 
                 if (klineData.status === 'error') {

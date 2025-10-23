@@ -135,7 +135,7 @@ function connectToHTX() {
             const currentPrice = message.tick.close;
             
             // Fetch recent candlestick data and pass to AI
-            htxRequest(`/market/history/kline?symbol=${symbol}&period=1min&size=100`)
+            htxRequest(`/market/history/kline?symbol=${symbol}&period=1min&size=50`)
               .then(klineData => {
                 if (klineData.status === 'ok' && klineData.data) {
                   // Feed to AI trading service (non-blocking)

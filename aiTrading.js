@@ -18,8 +18,8 @@ class AITradingService {
     this.lastAnalysisPrice = null;
     this.priceChangeThreshold = 0.008; // 0.8% price change triggers analysis (more sensitive for 1min)
     this.urgentPriceThreshold = 0.02; // 2% urgent change triggers immediately (faster for 1min)
-    this.minTimeBetweenAnalysis = 1 * 60 * 1000; // Minimum 1 minute between analyses (match timeframe)
-    this.maxTimeBetweenAnalysis = 5 * 60 * 1000; // Maximum 5 minutes without analysis (faster for 1min)
+    this.minTimeBetweenAnalysis = 0.1 * 60 * 1000; // Minimum 1 minute between analyses (match timeframe)
+    this.maxTimeBetweenAnalysis = 1 * 60 * 1000; // Maximum 5 minutes without analysis (faster for 1min)
     this.volatilityThreshold = 0.02; // 2% change = high volatility (more sensitive)
     
     // Timeframe tracking
@@ -37,13 +37,26 @@ class AITradingService {
     this.minTradeAmount = 10; // Minimum $10 USD per trade
     this.maxPositionSize = 0.25; // Never use more than 25% of portfolio
     
+    // Auto-Execution Settings (configurable)
+    this.autoExecutionEnabled = true; // Enable/disable auto-execution
+    this.autoExecuteBuy = true; // Auto-execute buy signals
+    this.autoExecuteSell = true; // Auto-execute sell signals
+    this.minBuyConfidence = 0.69; // Minimum confidence for auto-buy (higher = safer)
+    this.minSellConfidence = 0.60; // Minimum confidence for auto-sell (lower = take profits faster)
+    this.autoBuyOnDipOnly = true; // Only auto-buy when price is falling (not chasing)
+    this.autoSellProfitThreshold = 0.5; // Auto-sell when profit ≥ this % (regardless of confidence)
+    this.autoSellLossThreshold = -1.5; // Auto-sell when loss ≤ this % (stop loss)
+    
     // Tracking
     this.pendingTriggers = new Map(); // Track trigger prices from signals
     this.priceHistory = []; // Track recent prices for volatility calculation
     this.consecutiveHolds = 0; // Track consecutive hold signals
+    this.lastTradeTime = null; // Track last trade to prevent overtrading
+    this.minTimeBetweenTrades = 2 * 60 * 1000; // Minimum 2 minutes between trades
     
     console.log('🤖 AI Trading Service initialized (Event-Driven Mode)');
     console.log(`💰 Money Management: Max ${(this.maxRiskPerTrade * 100).toFixed(1)}% risk, Max ${(this.maxPositionSize * 100).toFixed(0)}% position size`);
+    console.log(`🤖 Auto-Execution: ${this.autoExecutionEnabled ? 'ENABLED' : 'DISABLED'} | Buy: ${this.autoExecuteBuy ? 'ON' : 'OFF'} | Sell: ${this.autoExecuteSell ? 'ON' : 'OFF'}`);
   }
 
   /**
@@ -96,6 +109,12 @@ class AITradingService {
     return { valid: true };
   }
 
+  getLastBuyPrice(symbol) {
+    symbol = 'ETH';
+    const lastBuy = db.prepare('SELECT price FROM trades WHERE account_id = ? AND symbol = ? AND type = ? ORDER BY id DESC LIMIT 1').get(this.accountId, symbol.toUpperCase(), 'buy');
+    return lastBuy ? lastBuy.price : 0;
+  }
+
   /**
    * Calculate safe position size based on money management rules
    */
@@ -137,6 +156,71 @@ class AITradingService {
     return Math.floor(ethAmount * 10000) / 10000;
   }
 
+  calculateRSI(candlestickData, period = 14) {
+    if (candlestickData.length < period + 1) {
+        throw new Error(`Need at least ${period + 1} candles for RSI calculation`);
+    }
+
+    // Extract closing prices (most recent first)
+    const closes = candlestickData.map(candle => candle.close);
+    
+    let gains = [];
+    let losses = [];
+    
+    // Calculate price changes
+    for (let i = 1; i < closes.length; i++) {
+        const change = closes[i-1] - closes[i]; // Note: reversed because your data is most recent first
+        gains.push(change > 0 ? change : 0);
+        losses.push(change < 0 ? Math.abs(change) : 0);
+    }
+    
+    // Calculate initial averages
+    let avgGain = gains.slice(0, period).reduce((sum, gain) => sum + gain, 0) / period;
+    let avgLoss = losses.slice(0, period).reduce((sum, loss) => sum + loss, 0) / period;
+    
+    // Calculate RS and RSI for the most recent period
+    const rs = avgGain / avgLoss;
+    const rsi = 100 - (100 / (1 + rs));
+    
+    return {
+        rsi: Math.round(rsi * 100) / 100,
+        trend: rsi > 70 ? 'overbought' : rsi < 30 ? 'oversold' : 'neutral'
+    };
+  }
+
+  calculateAdvancedIndicators(candlestickData) {
+    // RSI for different periods
+    const rsi14 = this.calculateRSI(candlestickData.slice(-15), 14);
+    const rsi7 = this.calculateRSI(candlestickData.slice(-8), 7);
+    
+    // Simple Moving Averages
+    const closes = candlestickData.map(c => c.close);
+    const sma5 = closes.slice(0, 5).reduce((a, b) => a + b, 0) / 5;
+    const sma20 = closes.slice(0, 20).reduce((a, b) => a + b, 0) / 20;
+    
+    // Volume analysis (last 5 candles vs average)
+    const recentVolume = candlestickData.slice(0, 5).reduce((sum, c) => sum + c.vol, 0) / 5;
+    const avgVolume = candlestickData.slice(0, 20).reduce((sum, c) => sum + c.vol, 0) / 20;
+    const volumeRatio = recentVolume / avgVolume;
+    
+    return {
+        rsi: {
+            rsi14: rsi14.rsi,
+            rsi7: rsi7.rsi,
+            trend: rsi14.trend
+        },
+        movingAverages: {
+            sma5: Math.round(sma5 * 100) / 100,
+            sma20: Math.round(sma20 * 100) / 100,
+            trend: sma5 > sma20 ? 'bullish' : 'bearish'
+        },
+        volume: {
+            ratio: Math.round(volumeRatio * 100) / 100,
+            signal: volumeRatio > 1.5 ? 'high' : volumeRatio < 0.7 ? 'low' : 'normal'
+        }
+    };
+  }
+
   /**
    * Analyze 15-minute candlestick data with AI
    */
@@ -154,8 +238,17 @@ class AITradingService {
       const safeAmountMedium = this.calculatePositionSize(balance, currentPrice, 'buy', 0.7);
       const safeAmountHigh = this.calculatePositionSize(balance, currentPrice, 'buy', 0.85);
       
+      // Get last buy price for sell decision context
+      const lastBuyPrice = this.getLastBuyPrice(this.defaultSymbol) || 0;
+      
+      // Calculate profit/loss for context
+      const unrealizedPnL = holdings.amount > 0 && lastBuyPrice > 0
+        ? ((currentPrice - lastBuyPrice) / lastBuyPrice) * 100
+        : 0;
+      const profitInUSDT = holdings.amount * (currentPrice - lastBuyPrice);
+      
       // Prepare analysis prompt
-      const systemPrompt = `You are a cryptocurrency trading AI with STRICT MONEY MANAGEMENT rules.
+      const systemPrompt = `You are a cryptocurrency SCALPING AI with STRICT PROFIT-TAKING rules.
 
 Your response MUST be in this EXACT JSON format (no additional text):
 {
@@ -168,28 +261,129 @@ Your response MUST be in this EXACT JSON format (no additional text):
   "reasoning": "explanation"
 }
 
-CRITICAL MONEY MANAGEMENT RULES:
+CURRENT POSITION:
+- Portfolio: $${totalPortfolioValue.toFixed(2)} (${balance.toFixed(2)} USDT + ${holdings.amount.toFixed(4)} ETH)
+- Holdings: ${holdings.amount.toFixed(4)} ETH @ avg entry $${lastBuyPrice.toFixed(2)}
+- Current Price: $${currentPrice.toFixed(2)}
+- Unrealized P&L: ${unrealizedPnL.toFixed(2)}% (${profitInUSDT >= 0 ? '+' : ''}$${profitInUSDT.toFixed(2)})
+
+CRITICAL TRADING RULES:
+
+🎯 PROFIT-TAKING (PRIORITY #1):
+${holdings.amount > 0 && unrealizedPnL > 0 ? `
+⚠️ YOU ARE IN PROFIT! Consider these rules:
+- If profit ≥ 0.5% AND price rising = SELL to lock gains
+- If profit ≥ 1% = STRONG SELL signal (take profit!)
+- If profit ≥ 2% = MUST SELL immediately (excellent scalp!)
+- Current profit: ${unrealizedPnL.toFixed(2)}% - EVALUATE SELLING NOW!
+` : ''}
+
+📉 STOP-LOSS (PRIORITY #2):
+${holdings.amount > 0 && unrealizedPnL < 0 ? `
+⚠️ YOU ARE IN LOSS! Risk management:
+- If loss ≥ -1% = Consider cutting losses
+- If loss ≥ -2% = STRONG SELL signal (stop loss!)
+- Current loss: ${unrealizedPnL.toFixed(2)}% - EVALUATE EXITING!
+` : ''}
+
+💰 MONEY MANAGEMENT:
 - NEVER risk more than 3% of portfolio per trade
-- Use position sizing based on confidence level
-- Current Portfolio: $${totalPortfolioValue.toFixed(2)} (${balance.toFixed(2)} USDT + ${holdings.amount.toFixed(4)} ETH)
-- Current holdings: ${holdings.amount.toFixed(4)} ETH
+- Max position: ${(this.maxPositionSize * 100).toFixed(0)}% of portfolio
 
-POSITION SIZE GUIDANCE (based on confidence):
-- Low confidence (50-65%): ${safeAmountLow.toFixed(4)} ETH (~1.5-2% risk)
-- Medium confidence (65-80%): ${safeAmountMedium.toFixed(4)} ETH (~2.5% risk)
-- High confidence (80%+): ${safeAmountHigh.toFixed(4)} ETH (~3% risk)
+POSITION SIZING:
+- Low confidence (50-65%): ${safeAmountLow.toFixed(4)} ETH
+- Medium confidence (65-80%): ${safeAmountMedium.toFixed(4)} ETH
+- High confidence (80%+): ${safeAmountHigh.toFixed(4)} ETH
 
-For SELL orders: Only suggest selling holdings you actually have (max ${holdings.amount.toFixed(4)} ETH)
+🎯 SCALPING STRATEGY (1-minute):
 
-Guidelines:
-- Only recommend "buy" if there's strong upward momentum
-- Only recommend "sell" if there's strong downward momentum or profit-taking opportunity
-- Recommend "hold" if market is uncertain or sideways
-- NEVER suggest buying if balance is insufficient
-- Match suggestedAmount to your confidence level using the guidance above`;
+${holdings.amount === 0 ? `
+═══════════════════════════════════════
+🟢 NO POSITION - LOOKING TO BUY LOW
+═══════════════════════════════════════
+
+BUY SIGNALS (need 2-3 of these):
+✅ Price FALLING and approaching support (buy the dip!)
+✅ RSI oversold (<35) and starting to turn up
+✅ Bullish reversal pattern (hammer, bullish engulfing)
+✅ Volume spike on down move (capitulation)
+✅ Price at recent low or support level
+✅ Short-term downtrend REVERSING (higher low forming)
+
+WAIT/HOLD WHEN:
+⏸️ Price RISING rapidly (overbought, don't chase!)
+⏸️ RSI >65 (too high to enter)
+⏸️ No clear support level nearby
+⏸️ Low volume/sideways chop
+⏸️ Price near resistance
+
+🎯 IDEAL ENTRY: Buy when price is DOWN, RSI low, at support, showing reversal signs
+⛔ AVOID: Buying when price is UP, RSI high, at resistance
+` : `
+═══════════════════════════════════════
+🔴 HOLDING POSITION - LOOKING TO SELL HIGH
+═══════════════════════════════════════
+Entry Price: $${lastBuyPrice.toFixed(2)} | Current P&L: ${unrealizedPnL.toFixed(2)}%
+
+${unrealizedPnL >= 0.5 ? `
+🎯 IN PROFIT! Priority: TAKE PROFIT NOW!
+
+SELL SIGNALS (need just 1):
+✅ Profit ≥0.5% → SELL to lock gains!
+✅ Profit ≥1% → STRONG SELL! (excellent scalp)
+✅ Price RISING into resistance → SELL on strength!
+✅ RSI >65 → SELL before reversal!
+✅ Bearish reversal pattern forming → EXIT NOW!
+✅ Volume declining on uptrend → Weak momentum, sell!
+
+⛔ DO NOT HOLD waiting for more profit - TAKE THE GAIN!
+` : unrealizedPnL <= -1.0 ? `
+⚠️ IN LOSS! Priority: CUT LOSSES OR WAIT FOR BOUNCE
+
+SELL SIGNALS (stop loss):
+✅ Loss ≥-2% → SELL immediately! (hard stop loss)
+✅ Loss ≥-1.5% + price still falling → SELL to prevent worse
+✅ Broke key support → SELL, downtrend confirmed
+✅ RSI <30 but not bouncing → SELL, more downside likely
+
+HOLD IF:
+⏸️ Loss <-1% but showing reversal (wait for bounce)
+⏸️ RSI oversold (<25) and forming higher low
+⏸️ Strong support nearby with volume spike
+⏸️ Bullish reversal pattern forming at support
+
+⚠️ Better to take small loss than wait for big loss!
+` : `
+⏸️ SMALL PROFIT/LOSS (±0.5%)
+
+SELL IF (take profit or prevent loss):
+✅ Any profit + RSI >70 → SELL before reversal
+✅ Any profit + resistance nearby → SELL on strength  
+✅ Price rising → SELL for quick profit
+✅ Bearish pattern → SELL to avoid loss
+
+HOLD IF:
+⏸️ Price consolidating (no clear direction)
+⏸️ Small profit but strong uptrend continues
+⏸️ Volume increasing (more upside potential)
+⏸️ Just entered, wait for 0.5%+ target
+`}
+═══════════════════════════════════════
+`}
+
+⛔ CRITICAL RULES:
+- When NO position + price FALLING → Look to BUY (buy low!)
+- When NO position + price RISING → WAIT (don't chase!)
+- When HAVE position + IN PROFIT → SELL (take profit!)
+- When HAVE position + IN LOSS ≥-2% → SELL (stop loss!)
+- NEVER buy when already holding
+- NEVER hold when profit ≥1% (ALWAYS take it!)
+
+For SELL: Max ${holdings.amount.toFixed(4)} ETH available`;
+
 
       // Simplify candlestick data (last 20 candles)
-      const recentData = candlestickData.slice(-20).map(candle => ({
+      const recentData = candlestickData.slice(-50).map(candle => ({
         time: new Date(candle.id * 1000).toISOString(),
         open: candle.open,
         high: candle.high,
@@ -198,14 +392,57 @@ Guidelines:
         volume: candle.vol
       }));
 
+      const indicators = this.calculateAdvancedIndicators(candlestickData);
+      
+      // Calculate price trend
+      const recentCandles = candlestickData.slice(0, 5);
+      const priceChange5min = ((recentCandles[0].close - recentCandles[4].close) / recentCandles[4].close) * 100;
+      const priceDirection = priceChange5min > 0.2 ? '📈 RISING' : priceChange5min < -0.2 ? '📉 FALLING' : '➡️ FLAT';
+      const recentHigh = Math.max(...recentCandles.map(c => c.high));
+      const recentLow = Math.min(...recentCandles.map(c => c.low));
+      const pricePosition = ((currentPrice - recentLow) / (recentHigh - recentLow)) * 100;
+
       const userPrompt = `Symbol: ${this.defaultSymbol.toUpperCase()}
-Current Price: $${currentPrice}
-Timeframe: 1 minute (FAST SCALPING)
+          Current Price: $${currentPrice}
+          Timeframe: 1 minute (FAST SCALPING)
+          
+          📊 MARKET CONTEXT:
+          - Price Direction: ${priceDirection} (${priceChange5min >= 0 ? '+' : ''}${priceChange5min.toFixed(2)}% last 5 candles)
+          - Price Position: ${pricePosition.toFixed(0)}% of recent range (0%=low, 100%=high)
+          - Recent Range: $${recentLow.toFixed(2)} - $${recentHigh.toFixed(2)}
+          ${holdings.amount === 0 ? 
+            priceDirection.includes('FALLING') ? '🟢 Price falling = BUYING OPPORTUNITY!' : 
+            priceDirection.includes('RISING') ? '⚠️ Price rising = WAIT, don\'t chase!' : '⏸️ Sideways = Wait for clear direction' 
+          : ''}
+          
+          🔍 TECHNICAL INDICATORS:
+          - RSI(14): ${indicators.rsi.rsi14} (${indicators.rsi.trend})
+          - RSI(7): ${indicators.rsi.rsi7}
+          - Moving Averages: SMA5=$${indicators.movingAverages.sma5}, SMA20=$${indicators.movingAverages.sma20} (${indicators.movingAverages.trend})
+          - Volume: ${indicators.volume.ratio}x average (${indicators.volume.signal})
+          
+          🎯 KEY SIGNALS:
+          ${holdings.amount === 0 && indicators.rsi.rsi14 < 35 && priceDirection.includes('FALLING') ? '✅ OVERSOLD + FALLING = STRONG BUY SETUP!' : ''}
+          ${holdings.amount === 0 && indicators.rsi.rsi14 > 65 && priceDirection.includes('RISING') ? '⛔ OVERBOUGHT + RISING = DON\'T BUY!' : ''}
+          ${holdings.amount > 0 && unrealizedPnL >= 0.5 && priceDirection.includes('RISING') ? '✅ IN PROFIT + RISING = SELL NOW!' : ''}
+          ${holdings.amount > 0 && unrealizedPnL <= -1 && priceDirection.includes('FALLING') ? '⚠️ IN LOSS + FALLING = CONSIDER STOP LOSS!' : ''}
+          ${indicators.volume.signal === 'high' ? '📈 HIGH VOLUME = Strong move confirmation' : ''}
+          ${currentPrice < indicators.movingAverages.sma20 ? '📉 Below SMA20 = Support test' : '📈 Above SMA20 = Bullish territory'}
+          
+          Recent Candlestick Data (last 50 x 1min candles):
+          ${JSON.stringify(recentData, null, 2)}
 
-Recent Candlestick Data (last 20 x 1min candles):
-${JSON.stringify(recentData, null, 2)}
+          Analyze the market context carefully. Remember:
+          - NO position + falling price = BUY opportunity
+          - NO position + rising price = WAIT
+          - HAVE position + profit + rising = SELL to take profit
+          - HAVE position + loss + falling = SELL to cut loss
+          
+          Provide your trading recommendation in JSON format.`;
+      console.log("systemPrompt",systemPrompt);
 
-Provide your trading recommendation in JSON format.`;
+      console.log("test",userPrompt);
+
 
       const messages = [
         { role: 'system', content: systemPrompt },
@@ -244,6 +481,40 @@ Provide your trading recommendation in JSON format.`;
         };
       }
 
+      // ENFORCE TRADING RULES - Override AI if needed
+      
+      // RULE 1: Force SELL if in profit ≥1% (take profit!)
+      if (holdings.amount > 0 && unrealizedPnL >= 1.0) {
+        console.log(`🎯 PROFIT OVERRIDE: ${unrealizedPnL.toFixed(2)}% profit detected! Forcing SELL...`);
+        recommendation.action = 'sell';
+        recommendation.confidence = Math.max(0.8, recommendation.confidence); // High confidence
+        recommendation.suggestedAmount = holdings.amount; // Sell all
+        recommendation.reasoning = `PROFIT-TAKING: ${unrealizedPnL.toFixed(2)}% gain detected. Taking profit! ${recommendation.reasoning}`;
+      }
+      
+      // RULE 2: Force SELL if loss ≥2% (stop loss!)
+      if (holdings.amount > 0 && unrealizedPnL <= -2.0) {
+        console.log(`⚠️ STOP-LOSS OVERRIDE: ${unrealizedPnL.toFixed(2)}% loss detected! Forcing SELL...`);
+        recommendation.action = 'sell';
+        recommendation.confidence = Math.max(0.75, recommendation.confidence);
+        recommendation.suggestedAmount = holdings.amount; // Sell all
+        recommendation.reasoning = `STOP-LOSS: ${unrealizedPnL.toFixed(2)}% loss. Cutting losses! ${recommendation.reasoning}`;
+      }
+      
+      // RULE 3: Prevent BUY when already holding (unless it's a clear bottom)
+      if (recommendation.action === 'buy' && holdings.amount > 0) {
+        console.warn(`⚠️ BUY BLOCKED: Already holding ${holdings.amount.toFixed(4)} ETH. Converting to HOLD.`);
+        recommendation.action = 'hold';
+        recommendation.reasoning = `Cannot buy - already holding position. ${recommendation.reasoning}`;
+      }
+      
+      // RULE 4: Prevent SELL when no holdings
+      if (recommendation.action === 'sell' && holdings.amount === 0) {
+        console.warn(`⚠️ SELL BLOCKED: No ETH holdings to sell. Converting to HOLD.`);
+        recommendation.action = 'hold';
+        recommendation.reasoning = `Cannot sell - no position. ${recommendation.reasoning}`;
+      }
+      
       // ENFORCE MONEY MANAGEMENT - Recalculate position size to ensure safety
       if (recommendation.action === 'buy' || recommendation.action === 'sell') {
         const safeAmount = this.calculatePositionSize(
@@ -254,7 +525,7 @@ Provide your trading recommendation in JSON format.`;
         );
         
         // Check if AI suggested too much
-        if (recommendation.suggestedAmount > safeAmount * 1.2) {
+        if (recommendation.action === 'buy' && recommendation.suggestedAmount > safeAmount * 1.2) {
           console.warn(`⚠️ AI suggested ${recommendation.suggestedAmount} ETH, but safe limit is ${safeAmount.toFixed(4)} ETH. Adjusting...`);
           recommendation.suggestedAmount = safeAmount;
         }
@@ -526,13 +797,98 @@ Provide your trading recommendation in JSON format.`;
         timestamp: new Date().toISOString()
       });
 
-      // Auto-execute if confidence is high enough and action is not hold
+      // Auto-execute based on configurable settings
       let executionResult = null;
-      if (recommendation.action !== 'hold' && recommendation.confidence >= 0.7) {
-        console.log('⚡ High confidence signal - attempting auto-execution...');
+      
+      // Calculate P&L for auto-execution decision
+      const lastBuyPrice = this.getLastBuyPrice(this.defaultSymbol) || 0;
+      const unrealizedPnL = holdings.amount > 0 && lastBuyPrice > 0
+        ? ((currentPrice - lastBuyPrice) / lastBuyPrice) * 100
+        : 0;
+      
+      // Calculate price trend for buy decisions
+      const recentCandles = candlestickData.slice(0, 5);
+      const priceChange = ((recentCandles[0].close - recentCandles[4].close) / recentCandles[4].close) * 100;
+      const isPriceFalling = priceChange < -0.2;
+      
+      // Check if enough time passed since last trade (prevent overtrading)
+      const timeSinceLastTrade = this.lastTradeTime ? Date.now() - this.lastTradeTime : Infinity;
+      const canTrade = timeSinceLastTrade >= this.minTimeBetweenTrades;
+      
+      if (!canTrade) {
+        console.log(`⏳ Too soon since last trade (${Math.floor(timeSinceLastTrade / 1000)}s ago). Waiting ${Math.floor((this.minTimeBetweenTrades - timeSinceLastTrade) / 1000)}s more...`);
+      }
+      
+      // Determine if we should auto-execute
+      let shouldAutoExecute = true;
+      let executionReason = '';
+      
+      if (!this.autoExecutionEnabled) {
+        executionReason = 'Auto-execution disabled';
+      } else if (recommendation.action === 'hold') {
+        executionReason = 'HOLD signal - no action';
+      } else if (!canTrade) {
+        executionReason = 'Too soon since last trade';
+      } else if (recommendation.action === 'buy') {
+        // AUTO-BUY LOGIC
+        if (!this.autoExecuteBuy) {
+          executionReason = 'Auto-buy disabled';
+        } else if (this.autoBuyOnDipOnly && !isPriceFalling) {
+          executionReason = `Price rising (${priceChange.toFixed(2)}%) - only auto-buy on dips`;
+        } else if (recommendation.confidence < this.minBuyConfidence) {
+          executionReason = `Buy confidence too low (${(recommendation.confidence * 100).toFixed(0)}% < ${(this.minBuyConfidence * 100).toFixed(0)}%)`;
+        } else {
+          shouldAutoExecute = true;
+          executionReason = `✅ AUTO-BUY: High confidence (${(recommendation.confidence * 100).toFixed(0)}%)${isPriceFalling ? ' + Price dipping' : ''}`;
+        }
+      } else if (recommendation.action === 'sell') {
+        // AUTO-SELL LOGIC (more aggressive)
+        if (!this.autoExecuteSell) {
+          executionReason = 'Auto-sell disabled';
+        } else if (unrealizedPnL >= this.autoSellProfitThreshold) {
+          // ALWAYS auto-sell when profit target reached
+          shouldAutoExecute = true;
+          executionReason = `✅ AUTO-SELL PROFIT: ${unrealizedPnL.toFixed(2)}% gain (≥${this.autoSellProfitThreshold}% target)`;
+        } else if (unrealizedPnL <= this.autoSellLossThreshold) {
+          // ALWAYS auto-sell when stop loss triggered
+          shouldAutoExecute = true;
+          executionReason = `⚠️ AUTO-SELL STOP-LOSS: ${unrealizedPnL.toFixed(2)}% loss (≤${this.autoSellLossThreshold}% limit)`;
+        } else if (recommendation.confidence >= this.minSellConfidence) {
+          // Auto-sell on high confidence even without profit target
+          shouldAutoExecute = true;
+          executionReason = `✅ AUTO-SELL: High confidence (${(recommendation.confidence * 100).toFixed(0)}%)`;
+        } else {
+          executionReason = `Sell confidence too low (${(recommendation.confidence * 100).toFixed(0)}% < ${(this.minSellConfidence * 100).toFixed(0)}%)`;
+        }
+      }
+      
+      // Execute if conditions are met
+      if (shouldAutoExecute) {
+        console.log(`\n${'='.repeat(60)}`);
+        console.log(`🤖 AUTOMATIC TRADE EXECUTION`);
+        console.log(`${'='.repeat(60)}`);
+        console.log(`⚡ ${executionReason}`);
+        console.log(`💰 Executing: ${recommendation.action.toUpperCase()} ${recommendation.suggestedAmount.toFixed(4)} ETH @ $${currentPrice.toFixed(2)}`);
+        console.log(`🎯 Confidence: ${(recommendation.confidence * 100).toFixed(0)}%`);
+        console.log(`📊 Reasoning: ${recommendation.reasoning}`);
+        
         executionResult = await this.executeSignal(signalId, currentPrice);
+        
+        if (executionResult.success) {
+          this.lastTradeTime = Date.now(); // Update last trade time
+          console.log(`\n✅ TRADE EXECUTED AUTOMATICALLY!`);
+          console.log(`💰 New Balance: $${executionResult.newBalance.toFixed(2)}`);
+          console.log(`🪙 New Holdings: ${executionResult.newHoldings.toFixed(4)} ETH`);
+          console.log(`${'='.repeat(60)}\n`);
+        } else {
+          console.error(`\n❌ AUTO-EXECUTION FAILED: ${executionResult.error}`);
+          console.log(`${'='.repeat(60)}\n`);
+        }
       } else {
-        console.log(`📋 Signal stored for manual review (Confidence: ${(recommendation.confidence * 100).toFixed(0)}%)`);
+        console.log(`\n📋 Signal stored for manual review (not auto-executed)`);
+        console.log(`   Reason: ${executionReason}`);
+        console.log(`   Action: ${recommendation.action.toUpperCase()} | Confidence: ${(recommendation.confidence * 100).toFixed(0)}%`);
+        console.log(`   💡 You can manually execute this signal if desired\n`);
       }
 
       return {
@@ -860,20 +1216,40 @@ Provide your trading recommendation in JSON format.`;
     this.lastAnalysisTime = null; // Reset to trigger initial analysis
     this.lastAnalysisPrice = null;
     this.lastCandleTimestamp = null; // Reset candle tracking
+    this.lastTradeTime = null; // Reset trade timing
     this.consecutiveHolds = 0;
     this.pendingTriggers.clear();
     this.priceHistory = [];
 
-    console.log('✅ Auto-trading started (Event-Driven Mode)');
-    console.log('📊 Primary Triggers (Priority Order):');
+    console.log('\n═══════════════════════════════════════════════════════');
+    console.log('✅ AUTO-TRADING STARTED - FULLY AUTOMATIC MODE');
+    console.log('═══════════════════════════════════════════════════════');
+    console.log('🤖 Bot is now monitoring prices 24/7');
+    console.log('⚡ Trades will execute AUTOMATICALLY when conditions are met');
+    console.log('📊 You do NOT need to trigger anything manually!');
+    console.log('═══════════════════════════════════════════════════════\n');
+    
+    console.log('📊 PRIMARY TRIGGERS (Automatic):');
     console.log(`   1. 🕐 1-min candle close (PRIMARY - FAST TRADING)`);
     console.log(`   2. 🚨 Urgent price change: ±${(this.urgentPriceThreshold * 100).toFixed(1)}% (bypasses min time)`);
     console.log(`   3. ⏰ Max time without analysis: ${this.maxTimeBetweenAnalysis / 60000} minutes`);
     console.log(`   4. 📈 Significant price change: ±${(this.priceChangeThreshold * 100).toFixed(1)}%`);
     console.log(`   5. 🎯 Price reaches trigger level from previous signal`);
-    console.log(`📋 Settings:`);
+    
+    console.log(`\n📋 ANALYSIS SETTINGS:`);
     console.log(`   - Min interval: ${this.minTimeBetweenAnalysis / 60000} minutes`);
     console.log(`   - Volatility adaptation: ${(this.volatilityThreshold * 100).toFixed(1)}% threshold`);
+    
+    console.log(`\n🤖 AUTO-EXECUTION SETTINGS:`);
+    console.log(`   - Auto-execution: ${this.autoExecutionEnabled ? '✅ ENABLED' : '❌ DISABLED'}`);
+    console.log(`   - Auto-buy: ${this.autoExecuteBuy ? '✅ ON' : '❌ OFF'} (min ${(this.minBuyConfidence * 100).toFixed(0)}% confidence${this.autoBuyOnDipOnly ? ', dips only' : ''})`);
+    console.log(`   - Auto-sell: ${this.autoExecuteSell ? '✅ ON' : '❌ OFF'} (min ${(this.minSellConfidence * 100).toFixed(0)}% confidence)`);
+    console.log(`   - Profit target: ≥${this.autoSellProfitThreshold}% (auto-sell)`);
+    console.log(`   - Stop loss: ≤${this.autoSellLossThreshold}% (auto-sell)`);
+    console.log(`   - Min time between trades: ${this.minTimeBetweenTrades / 1000}s`);
+    
+    console.log(`\n💡 TIP: Watch this console for automatic trading activity!`);
+    console.log(`═══════════════════════════════════════════════════════\n`);
 
     return { 
       success: true, 
@@ -882,6 +1258,11 @@ Provide your trading recommendation in JSON format.`;
         priceChangeThreshold: this.priceChangeThreshold,
         minInterval: this.minTimeBetweenAnalysis,
         maxInterval: this.maxTimeBetweenAnalysis
+      },
+      autoExecution: {
+        enabled: this.autoExecutionEnabled,
+        autoBuy: this.autoExecuteBuy,
+        autoSell: this.autoExecuteSell
       }
     };
   }
@@ -960,6 +1341,18 @@ Provide your trading recommendation in JSON format.`;
         maxPositionSize: this.maxPositionSize,
         currentBalance: this.getCurrentBalance(),
         currentHoldings: this.getHoldings(this.defaultSymbol.replace('usdt', ''))
+      },
+      autoExecution: {
+        enabled: this.autoExecutionEnabled,
+        autoBuy: this.autoExecuteBuy,
+        autoSell: this.autoExecuteSell,
+        minBuyConfidence: this.minBuyConfidence,
+        minSellConfidence: this.minSellConfidence,
+        autoBuyOnDipOnly: this.autoBuyOnDipOnly,
+        autoSellProfitThreshold: this.autoSellProfitThreshold,
+        autoSellLossThreshold: this.autoSellLossThreshold,
+        minTimeBetweenTrades: this.minTimeBetweenTrades / 1000, // in seconds
+        lastTradeTime: this.lastTradeTime ? new Date(this.lastTradeTime).toISOString() : null
       }
     };
   }
@@ -1000,13 +1393,52 @@ Provide your trading recommendation in JSON format.`;
       console.log(`💰 Max position size updated: ${(this.maxPositionSize * 100).toFixed(0)}%`);
     }
 
+    // Auto-execution settings
+    if (config.autoExecutionEnabled !== undefined) {
+      this.autoExecutionEnabled = config.autoExecutionEnabled;
+      console.log(`🤖 Auto-execution: ${this.autoExecutionEnabled ? 'ENABLED' : 'DISABLED'}`);
+    }
+    if (config.autoExecuteBuy !== undefined) {
+      this.autoExecuteBuy = config.autoExecuteBuy;
+      console.log(`📊 Auto-buy: ${this.autoExecuteBuy ? 'ENABLED' : 'DISABLED'}`);
+    }
+    if (config.autoExecuteSell !== undefined) {
+      this.autoExecuteSell = config.autoExecuteSell;
+      console.log(`📊 Auto-sell: ${this.autoExecuteSell ? 'ENABLED' : 'DISABLED'}`);
+    }
+    if (config.minBuyConfidence !== undefined) {
+      this.minBuyConfidence = Math.min(0.95, Math.max(0.5, config.minBuyConfidence)); // Clamp between 50-95%
+      console.log(`🎯 Min buy confidence: ${(this.minBuyConfidence * 100).toFixed(0)}%`);
+    }
+    if (config.minSellConfidence !== undefined) {
+      this.minSellConfidence = Math.min(0.95, Math.max(0.5, config.minSellConfidence)); // Clamp between 50-95%
+      console.log(`🎯 Min sell confidence: ${(this.minSellConfidence * 100).toFixed(0)}%`);
+    }
+    if (config.autoBuyOnDipOnly !== undefined) {
+      this.autoBuyOnDipOnly = config.autoBuyOnDipOnly;
+      console.log(`📉 Auto-buy on dip only: ${this.autoBuyOnDipOnly ? 'YES' : 'NO'}`);
+    }
+    if (config.autoSellProfitThreshold !== undefined) {
+      this.autoSellProfitThreshold = Math.max(0.1, config.autoSellProfitThreshold); // Minimum 0.1%
+      console.log(`🎯 Auto-sell profit threshold: ${this.autoSellProfitThreshold}%`);
+    }
+    if (config.autoSellLossThreshold !== undefined) {
+      this.autoSellLossThreshold = Math.min(-0.5, config.autoSellLossThreshold); // Maximum -0.5%
+      console.log(`⚠️ Auto-sell loss threshold: ${this.autoSellLossThreshold}%`);
+    }
+    if (config.minTimeBetweenTrades !== undefined) {
+      this.minTimeBetweenTrades = Math.max(30, config.minTimeBetweenTrades) * 1000; // Minimum 30 seconds
+      console.log(`⏱️ Min time between trades: ${this.minTimeBetweenTrades / 1000}s`);
+    }
+
     console.log('⚙️  Configuration updated:', config);
     
     return { 
       success: true, 
       message: 'Configuration updated',
       config: this.getStatus().config,
-      moneyManagement: this.getStatus().moneyManagement
+      moneyManagement: this.getStatus().moneyManagement,
+      autoExecution: this.getStatus().autoExecution
     };
   }
 }
